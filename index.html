@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mission Control: AI Incident Response</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Landing Screen -->
+    <div id="landing-screen" class="screen active">
+      <div class="landing-container">
+        <div class="landing-header">
+          <div class="status-led pulse"></div>
+          <span class="mono-text label-alert">SYSTEM ACTIVE</span>
+        </div>
+        <h1 class="game-title">Mission Control</h1>
+        <p class="game-subtitle">AI Incident Response Simulator</p>
+        <div class="landing-brief">
+          <p>You're the on-call team for <strong>ShopFlash</strong>, an AI-powered e-commerce platform. A merchant's flash sale just went viral. Work together to navigate the crisis.</p>
+          <p class="mono-text warning-text">Every decision has consequences.</p>
+        </div>
+        <div class="context-box">
+          <div class="context-header mono-text">// ACTIVE AI SYSTEMS</div>
+          <div class="context-item"><span class="dot green"></span> <strong>AI Product Descriptions</strong> &mdash; Auto-generates product copy</div>
+          <div class="context-item"><span class="dot green"></span> <strong>SmartBot</strong> &mdash; AI customer service chatbot</div>
+          <div class="context-item"><span class="dot green"></span> <strong>RecEngine</strong> &mdash; Personalized recommendations</div>
+        </div>
+        <div class="team-input-group">
+          <label for="team-name" class="mono-text">TEAM DESIGNATION</label>
+          <input type="text" id="team-name" placeholder="Enter team name..." maxlength="30" autocomplete="off">
+        </div>
+        <button id="start-btn" class="btn-primary btn-large">
+          <span class="btn-icon">&#9654;</span> Start Mission
+        </button>
+        <p class="landing-footer mono-text">Discuss as a team. Decide together. 4-5 players recommended.</p>
+      </div>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="game-screen" class="screen">
+      <!-- Sticky Score Bar -->
+      <div id="score-bar" class="score-bar">
+        <div class="score-team-name mono-text" id="display-team-name"></div>
+        <div class="score-metrics">
+          <div class="metric">
+            <div class="metric-label mono-text">
+              <span class="metric-icon">$</span> Revenue
+              <span class="metric-value" id="revenue-value">70</span>
+            </div>
+            <div class="metric-bar-track">
+              <div class="metric-bar-fill revenue-fill" id="revenue-bar" style="width:70%"></div>
+            </div>
+            <div class="metric-delta" id="revenue-delta"></div>
+          </div>
+          <div class="metric">
+            <div class="metric-label mono-text">
+              <span class="metric-icon">&hearts;</span> Trust
+              <span class="metric-value" id="trust-value">80</span>
+            </div>
+            <div class="metric-bar-track">
+              <div class="metric-bar-fill trust-fill" id="trust-bar" style="width:80%"></div>
+            </div>
+            <div class="metric-delta" id="trust-delta"></div>
+          </div>
+          <div class="metric">
+            <div class="metric-label mono-text">
+              <span class="metric-icon">&#9733;</span> Morale
+              <span class="metric-value" id="morale-value">90</span>
+            </div>
+            <div class="metric-bar-track">
+              <div class="metric-bar-fill morale-fill" id="morale-bar" style="width:90%"></div>
+            </div>
+            <div class="metric-delta" id="morale-delta"></div>
+          </div>
+        </div>
+        <div class="progress-bar-container">
+          <div class="progress-dots" id="progress-dots"></div>
+          <span class="progress-label mono-text" id="progress-label">Round 1 of 6</span>
+        </div>
+      </div>
+
+      <!-- Game Content Area -->
+      <div id="game-content" class="game-content"></div>
+    </div>
+
+    <!-- End Screen -->
+    <div id="end-screen" class="screen">
+      <div id="end-content" class="end-container"></div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
