@@ -3,89 +3,117 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mission Control: AI Incident Response</title>
+  <title>Everything Is Fine Simulation: An Introduction to Incident Response & Team Decisions</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- CRT Scanline Overlay -->
+  <div class="crt-overlay"></div>
+  <div class="vignette-overlay"></div>
+
+  <!-- Screen Transition Effect -->
+  <div id="screen-transition" class="screen-transition"></div>
+
   <div id="app">
     <!-- Landing Screen -->
     <div id="landing-screen" class="screen active">
       <div class="landing-container">
-        <div class="landing-header">
-          <div class="status-led pulse"></div>
-          <span class="mono-text label-alert">SYSTEM ACTIVE</span>
-        </div>
-        <h1 class="game-title">Mission Control</h1>
-        <p class="game-subtitle">AI Incident Response Simulator</p>
+        <div class="terminal-badge">SIMULATION v2.4.1</div>
+        <h1 class="game-title glitch-text">EVERYTHING IS FINE</h1>
+        <p class="game-subtitle">An Introduction to Incident Response & Team Decisions</p>
         <div class="landing-brief">
-          <p>You're the on-call team for <strong>ShopFlash</strong>, an AI-powered e-commerce platform. A merchant's flash sale just went viral. Work together to navigate the crisis.</p>
-          <p class="mono-text warning-text">Every decision has consequences.</p>
+          <p>You're the on-call team for <strong class="highlight-text">Shoppster</strong>, an e-commerce platform. Your merchants depend on you to keep checkout, payments, and inventory running.</p>
+          <p class="glow-text">A merchant's sale just started and something is going wrong.</p>
         </div>
         <div class="context-box">
-          <div class="context-header mono-text">// ACTIVE AI SYSTEMS</div>
-          <div class="context-item"><span class="dot green"></span> <strong>AI Product Descriptions</strong> &mdash; Auto-generates product copy</div>
-          <div class="context-item"><span class="dot green"></span> <strong>SmartBot</strong> &mdash; AI customer service chatbot</div>
-          <div class="context-item"><span class="dot green"></span> <strong>RecEngine</strong> &mdash; Personalized recommendations</div>
+          <div class="context-header">&gt; PLATFORM SERVICES</div>
+          <div class="context-item"><span class="status-dot online"></span> Storefront <span class="dim-text">-- product pages</span></div>
+          <div class="context-item"><span class="status-dot online"></span> Checkout <span class="dim-text">-- order processing</span></div>
+          <div class="context-item"><span class="status-dot online"></span> Payments <span class="dim-text">-- card transactions</span></div>
+          <div class="context-item"><span class="status-dot online"></span> Inventory <span class="dim-text">-- stock levels</span></div>
+        </div>
+        <div class="roles-box">
+          <div class="context-header">&gt; TEAM ROLES</div>
+          <div class="roles-grid">
+            <span class="role-tag">Incident Commander</span>
+            <span class="role-tag">Investigator</span>
+            <span class="role-tag">Communicator</span>
+            <span class="role-tag">Decision-Maker</span>
+          </div>
         </div>
         <div class="team-input-group">
-          <label for="team-name" class="mono-text">TEAM DESIGNATION</label>
-          <input type="text" id="team-name" placeholder="Enter team name..." maxlength="30" autocomplete="off">
+          <label for="team-name">&gt; ENTER TEAM DESIGNATION_</label>
+          <input type="text" id="team-name" placeholder="team name..." maxlength="30" autocomplete="off" spellcheck="false">
         </div>
-        <button id="start-btn" class="btn-primary btn-large">
-          <span class="btn-icon">&#9654;</span> Start Mission
+        <button id="start-btn" class="btn-primary btn-large pixel-border">
+          START MISSION
         </button>
-        <p class="landing-footer mono-text">Discuss as a team. Decide together. 4-5 players recommended.</p>
+        <p class="landing-footer">Discuss as a team. Decide together. 4-5 players recommended.</p>
+      </div>
+    </div>
+
+    <!-- Boot Sequence Screen -->
+    <div id="boot-screen" class="screen">
+      <div class="boot-container">
+        <div id="boot-text" class="boot-text"></div>
+        <div id="boot-cursor" class="boot-cursor">_</div>
+        <button id="boot-skip" class="btn-skip">SKIP &gt;&gt;</button>
       </div>
     </div>
 
     <!-- Game Screen -->
     <div id="game-screen" class="screen">
-      <!-- Sticky Score Bar -->
-      <div id="score-bar" class="score-bar">
-        <div class="score-team-name mono-text" id="display-team-name"></div>
-        <div class="score-metrics">
-          <div class="metric">
-            <div class="metric-label mono-text">
-              <span class="metric-icon">$</span> Revenue
-              <span class="metric-value" id="revenue-value">70</span>
+      <!-- Sticky Score HUD -->
+      <div id="score-bar" class="score-hud">
+        <div class="hud-top-row">
+          <div class="hud-team-name" id="display-team-name"></div>
+          <div class="hud-round" id="progress-label">ROUND 1/7</div>
+        </div>
+        <div class="hud-metrics">
+          <div class="hud-metric">
+            <div class="hud-metric-label">
+              <span class="metric-icon">$</span> REVENUE
+              <span class="hud-metric-value" id="revenue-value">60</span>
             </div>
-            <div class="metric-bar-track">
-              <div class="metric-bar-fill revenue-fill" id="revenue-bar" style="width:70%"></div>
+            <div class="pixel-bar-track">
+              <div class="pixel-bar-fill revenue-fill" id="revenue-bar"></div>
             </div>
             <div class="metric-delta" id="revenue-delta"></div>
           </div>
-          <div class="metric">
-            <div class="metric-label mono-text">
-              <span class="metric-icon">&hearts;</span> Trust
-              <span class="metric-value" id="trust-value">80</span>
+          <div class="hud-metric">
+            <div class="hud-metric-label">
+              <span class="metric-icon">&hearts;</span> TRUST
+              <span class="hud-metric-value" id="trust-value">60</span>
             </div>
-            <div class="metric-bar-track">
-              <div class="metric-bar-fill trust-fill" id="trust-bar" style="width:80%"></div>
+            <div class="pixel-bar-track">
+              <div class="pixel-bar-fill trust-fill" id="trust-bar"></div>
             </div>
             <div class="metric-delta" id="trust-delta"></div>
           </div>
-          <div class="metric">
-            <div class="metric-label mono-text">
-              <span class="metric-icon">&#9733;</span> Morale
-              <span class="metric-value" id="morale-value">90</span>
+          <div class="hud-metric">
+            <div class="hud-metric-label">
+              <span class="metric-icon">*</span> MORALE
+              <span class="hud-metric-value" id="morale-value">60</span>
             </div>
-            <div class="metric-bar-track">
-              <div class="metric-bar-fill morale-fill" id="morale-bar" style="width:90%"></div>
+            <div class="pixel-bar-track">
+              <div class="pixel-bar-fill morale-fill" id="morale-bar"></div>
             </div>
             <div class="metric-delta" id="morale-delta"></div>
           </div>
         </div>
-        <div class="progress-bar-container">
-          <div class="progress-dots" id="progress-dots"></div>
-          <span class="progress-label mono-text" id="progress-label">Round 1 of 6</span>
-        </div>
+        <div class="hud-progress-dots" id="progress-dots"></div>
       </div>
 
       <!-- Game Content Area -->
       <div id="game-content" class="game-content"></div>
+    </div>
+
+    <!-- Interlude Screen -->
+    <div id="interlude-screen" class="screen">
+      <div id="interlude-content" class="interlude-container"></div>
     </div>
 
     <!-- End Screen -->

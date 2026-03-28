@@ -1,976 +1,1473 @@
 // ============================================================
-// MISSION CONTROL: AI Incident Response Simulator
+// EVERYTHING IS FINE: An Introduction to Incident Response & Team Decisions
 // ============================================================
-
-// === SCENARIO DATA ===
-const SCENARIO = {
-  rounds: [
-    // ROUND 1: The First Alert
-    {
-      title: "Round 1: The First Alert",
-      situation: [
-        {
-          type: "monitor",
-          severity: "critical",
-          content: {
-            title: "STOREFRONT API RESPONSE TIME",
-            value: "8,200",
-            unit: "ms (p99)",
-            prevValue: "200ms",
-            graph: [10, 12, 11, 13, 15, 14, 20, 35, 55, 70, 85, 92, 95, 98, 100],
-          },
-        },
-        {
-          type: "pager",
-          severity: "critical",
-          content: {
-            text: 'CRITICAL: p99 latency > 5s on storefront-api | Urban Threads storefront',
-          },
-        },
-        {
-          type: "slack",
-          severity: "critical",
-          content: {
-            avatar: "🤖",
-            author: "AlertBot",
-            time: "9:02 PM",
-            text: "Urban Threads storefront response time degraded. 47 customer complaints in the last 10 minutes.",
-          },
-        },
-        {
-          type: "tweet",
-          severity: "warning",
-          content: {
-            name: "jess",
-            handle: "@jessbuysthings",
-            verified: false,
-            text: 'trying to buy from @UrbanThreads flash sale and the site is SO slow wtf 😭',
-            metrics: { replies: "23", retweets: "89", likes: "342" },
-          },
-        },
-      ],
-      choices: [
-        {
-          letter: "A",
-          title: "Scale up servers immediately",
-          desc: "Throw resources at it. More servers = more capacity. We can figure out why later.",
-        },
-        {
-          letter: "B",
-          title: "Investigate root cause first",
-          desc: "Let's not burn money blindly. Pull up the dashboards, find the bottleneck, then act.",
-        },
-        {
-          letter: "C",
-          title: "Disable the AI RecEngine to reduce load",
-          desc: "The recommendation engine is probably hammering the database. Kill it to buy time.",
-        },
-      ],
-      consequences: [
-        {
-          scores: { revenue: 5, trust: 0, morale: -10 },
-          text: "Servers are scaling... but you're spending $500/hour on extra compute and you still don't know WHY it's slow. The extra capacity helps for now, but for how long?",
-        },
-        {
-          scores: { revenue: -10, trust: -5, morale: 5 },
-          text: "You found it: the RecEngine is making 10x more DB queries per request than expected under this load. Now you know. But those 15 minutes cost the merchant real money.",
-        },
-        {
-          scores: { revenue: -5, trust: 5, morale: 0 },
-          text: "Site snaps back to normal in seconds. Customers are happy. But the merchant's conversion rate just dropped 20% because personalized recommendations are gone during their biggest sale ever.",
-        },
-      ],
-      transition: "While you deal with the performance crisis, your team gets another alert...",
-    },
-
-    // ROUND 2: SmartBot Goes Rogue
-    {
-      title: "Round 2: SmartBot Goes Rogue",
-      situation: [
-        {
-          type: "slack",
-          severity: "warning",
-          content: {
-            avatar: "🧑‍💻",
-            author: "Priya (Engineer)",
-            time: "9:24 PM",
-            text: "uhh has anyone seen what SmartBot is saying to customers?",
-          },
-        },
-        {
-          type: "chatbot",
-          severity: "critical",
-          content: {
-            messages: [
-              { role: "user", text: "Is the vintage denim jacket still available in medium?" },
-              { role: "bot", text: "Yes! We have 12 in stock at $45.99!" },
-            ],
-            correction: "Actual: SOLD OUT | Real price: $89.99",
-          },
-        },
-        {
-          type: "chatbot",
-          severity: "critical",
-          content: {
-            messages: [
-              { role: "user", text: "Any update on order #4821?" },
-              { role: "bot", text: "Your order #4821 has been shipped! 📦" },
-            ],
-            correction: "Actual: Order has NOT shipped",
-          },
-        },
-        {
-          type: "stat",
-          severity: "warning",
-          content: {
-            value: "340",
-            label: "conversations handled by SmartBot in last hour. Estimated 30% contain incorrect information.",
-          },
-        },
-      ],
-      choices: [
-        {
-          letter: "A",
-          title: "Kill SmartBot, switch to static FAQ page",
-          desc: 'Pull the plug. Replace it with a simple FAQ page and a "high volume" banner. No AI, no risk.',
-        },
-        {
-          letter: "B",
-          title: "Add a disclaimer and keep it running",
-          desc: '"Put up a banner: Responses may be inaccurate during high traffic. Better than nothing."',
-        },
-        {
-          letter: "C",
-          title: "Deploy team to manually monitor SmartBot",
-          desc: "Have two people watch the chatbot in real-time and correct bad responses as they happen.",
-        },
-      ],
-      consequences: [
-        {
-          scores: { revenue: -5, trust: 10, morale: 5 },
-          text: "SmartBot is offline. The FAQ page isn't glamorous, but it's honest. A few customers leave because they couldn't get a quick answer, but nobody's getting lied to anymore.",
-        },
-        {
-          scores: { revenue: 0, trust: -15, morale: -5 },
-          text: "The disclaimer helps legally, but customers are screenshotting the wrong prices next to the disclaimer banner. It's becoming a meme. \"ShopFlash: where the AI lies but at least they warn you first 💀\"",
-        },
-        {
-          scores: { revenue: 0, trust: 0, morale: -15 },
-          text: "Your team is trying their best, but at 340 conversations per hour, they're catching maybe half the errors. They're exhausted and frustrated. One of them Slacks you: \"this is not sustainable.\"",
-        },
-      ],
-      transition: "Before you can catch your breath, an escalation lands in your inbox...",
-    },
-
-    // ROUND 3: The Merchant Escalation
-    {
-      title: "Round 3: The Merchant Escalation",
-      situation: [
-        {
-          type: "email",
-          severity: "critical",
-          content: {
-            from: "Jordan Chen, CEO of Urban Threads",
-            to: "ShopFlash CEO",
-            subject: "URGENT — Your platform is costing me thousands",
-            body: "Our flash sale was supposed to do $200K tonight. We're at $80K and dropping. Your AI recommended sold-out products, your chatbot quoted wrong prices, and my customers are furious. I have a call with [Competitor Platform] on Monday. Fix this or we're done.",
-          },
-        },
-        {
-          type: "slack",
-          severity: "critical",
-          content: {
-            avatar: "👤",
-            author: "CEO",
-            time: "9:48 PM",
-            text: "Team — just got this from Urban Threads. This is a top account. What's our plan? I need something I can respond with in 30 minutes.",
-          },
-        },
-        {
-          type: "monitor",
-          severity: "critical",
-          content: {
-            title: "URBAN THREADS FLASH SALE — LIVE",
-            value: "$80K",
-            unit: "of $200K target",
-            prevValue: "Revenue ticking down",
-            graph: [90, 85, 80, 70, 55, 45, 42, 40, 38, 36, 35, 34, 33, 32, 31],
-          },
-        },
-      ],
-      choices: [
-        {
-          letter: "A",
-          title: "Incident Commander calls Urban Threads directly",
-          desc: "Get Jordan on the phone now. Be transparent about what happened, give a realistic ETA, show you're taking this seriously.",
-        },
-        {
-          letter: "B",
-          title: "CEO sends a polished apology email with a credit",
-          desc: "Have the CEO respond with empathy, a $10K platform credit, and a promise to follow up with a full report tomorrow.",
-        },
-        {
-          letter: "C",
-          title: "Fix first, communicate after",
-          desc: "Actions speak louder than words. Get everything working perfectly, THEN reach out with good news instead of promises.",
-        },
-      ],
-      consequences: [
-        {
-          scores: { revenue: 5, trust: 10, morale: 10 },
-          text: "Jordan is still frustrated but says: \"Thank you for calling. Nobody ever calls. Give me an update by midnight and we'll see.\" Your team feels heard too — the IC is shielding them from the chaos above.",
-        },
-        {
-          scores: { revenue: 5, trust: 5, morale: 0 },
-          text: "Jordan responds: \"Thanks for the credit but I need to know what happened technically. My CTO is asking questions I can't answer.\" It bought time but didn't build real trust.",
-        },
-        {
-          scores: { revenue: -15, trust: -10, morale: -5 },
-          text: "By the time you reach out, Jordan has already emailed two competitors. \"If you had just called me an hour ago, I wouldn't be having these conversations.\" Silence was the worst option.",
-        },
-      ],
-      transition: "As you manage the merchant relationship, something much bigger is brewing on social media...",
-    },
-
-    // ROUND 4: The Viral Moment
-    {
-      title: "Round 4: The Viral Moment",
-      situation: [
-        {
-          type: "tweet",
-          severity: "critical",
-          content: {
-            name: "Alex Rivera",
-            handle: "@TechReporter",
-            verified: true,
-            text: 'AI in e-commerce is NOT ready. This is @ShopFlash\'s chatbot during a live sale. "Your order has been shipped to the moon 🌙" Thread 🧵👇',
-            metrics: { replies: "847", retweets: "3.2K", likes: "12.4K" },
-          },
-        },
-        {
-          type: "tweet",
-          severity: "warning",
-          content: {
-            name: "Alex Rivera",
-            handle: "@TechReporter",
-            verified: true,
-            text: "Merchant tells me they've lost over $100K tonight due to AI errors. More merchants coming forward in DMs.",
-            metrics: { replies: "312", retweets: "1.8K", likes: "6.7K" },
-          },
-        },
-        {
-          type: "slack",
-          severity: "warning",
-          content: {
-            avatar: "📣",
-            author: "PR Team",
-            time: "10:15 PM",
-            text: "We're getting press inquiries. CNN Business wants a comment. What do we say?",
-          },
-        },
-        {
-          type: "tweet",
-          severity: "info",
-          content: {
-            name: "various replies",
-            handle: "@public",
-            verified: false,
-            text: '"this is why I don\'t trust AI with my money" / "ShopFlash is cooked 💀" / "I literally got charged the wrong price"',
-            metrics: { replies: "", retweets: "", likes: "" },
-          },
-        },
-      ],
-      choices: [
-        {
-          letter: "A",
-          title: "Respond publicly with full transparency",
-          desc: "Post a public thread: here's exactly what happened, what we've done, and what we're doing to prevent it. Own it.",
-        },
-        {
-          letter: "B",
-          title: "Stay quiet online, fix everything, respond tomorrow",
-          desc: "Don't engage with the viral moment. Fix the issues, let it blow over, and put out a thoughtful blog post in the morning.",
-        },
-        {
-          letter: "C",
-          title: "Take SmartBot offline with a public statement",
-          desc: "Post: 'We've taken our AI assistant offline to ensure accuracy. We'll bring it back when it meets our standards.' Then go dark.",
-        },
-      ],
-      consequences: [
-        {
-          scores: { revenue: 5, trust: 15, morale: 10 },
-          text: "Your transparency thread gets 2x the engagement of the original negative tweet. Replies shift from \"ShopFlash is trash\" to \"respect for owning this publicly.\" A Senior Engineer from another company quote-tweets: \"This is how you handle an incident. Take notes.\"",
-        },
-        {
-          scores: { revenue: -5, trust: -10, morale: -5 },
-          text: "By morning, the story has been picked up by 3 outlets. Without your input, the narrative is \"AI startup fails spectacularly, stays silent.\" Your blog post feels like damage control, not leadership.",
-        },
-        {
-          scores: { revenue: 0, trust: 5, morale: 0 },
-          text: "The statement is fine. It stops the bleeding. But \"going dark\" means the journalist fills in the blanks. It's not a disaster, but it's a missed opportunity to turn a crisis into a credibility moment.",
-        },
-      ],
-      transition: "While social media rages, your engineering team has been heads-down finding the root cause...",
-    },
-
-    // ROUND 5: The Fix
-    {
-      title: "Round 5: The Fix",
-      situation: [
-        {
-          type: "slack",
-          severity: "green",
-          content: {
-            avatar: "🔧",
-            author: "Lead Engineer",
-            time: "11:18 PM",
-            text: "Found the root cause. The RecEngine's ML model was re-querying the product database on every single recommendation request instead of using the cache. Under normal traffic, no problem. Under 100x traffic, it created a cascading failure that also corrupted SmartBot's context window with stale data.",
-          },
-        },
-        {
-          type: "diagram",
-          severity: "warning",
-          content: {
-            lines: [
-              "High traffic (100x)",
-              "  → DB connection pool exhausted",
-              "  → Stale cache served to SmartBot",
-              "  → Wrong prices / availability shown",
-              "  → Customer complaints + merchant losses",
-            ],
-          },
-        },
-        {
-          type: "clock",
-          severity: "warning",
-          content: {
-            time: "11:30 PM",
-            label: "Flash sale ends at midnight",
-          },
-        },
-      ],
-      choices: [
-        {
-          letter: "A",
-          title: "Deploy a query rate limiter (hotfix)",
-          desc: "Cap RecEngine to 100 queries/sec. Recommendations will be slower and less personalized, but the DB stops melting. Ship it in 10 minutes.",
-        },
-        {
-          letter: "B",
-          title: "Spin up a read replica database",
-          desc: "Add a separate database for RecEngine reads. Full fix, full performance. But it takes 30-40 minutes and there's a small risk of downtime during the switchover.",
-        },
-        {
-          letter: "C",
-          title: "Switch RecEngine to async mode",
-          desc: 'Recommendations load after the page, not during. Users see "Loading recommendations..." for a second, but the core shopping experience is instant. 20-minute deploy.',
-        },
-      ],
-      consequences: [
-        {
-          scores: { revenue: -5, trust: 5, morale: 5 },
-          text: "The hotfix ships clean. Site stabilizes. Recommendations are basic but functional. The sale's last 30 minutes run smoothly. Your team finally exhales.",
-        },
-        {
-          scores: { revenue: 10, trust: 5, morale: -10 },
-          text: "The replica spins up... switchover begins... 45 seconds of elevated errors... and it's live. Full performance. The last 20 minutes of the sale are the best of the night. But your team aged 5 years in those 45 seconds.",
-        },
-        {
-          scores: { revenue: 0, trust: 10, morale: 10 },
-          text: "Users see \"Loading your picks...\" for 1.5 seconds while the rest of the page is buttery smooth. Conversion actually ticks UP because the fast page load reduces bounce rate. Your lead engineer Slacks: \"honestly this should be how it works all the time.\"",
-        },
-      ],
-      transition: "The flash sale ends at midnight. Your team finally closes their laptops. But the story isn't over yet...",
-    },
-
-    // ROUND 6: The Morning After
-    {
-      title: "Round 6: The Morning After",
-      situation: [
-        {
-          type: "monitor",
-          severity: "green",
-          content: {
-            title: "URBAN THREADS FLASH SALE — FINAL",
-            value: "$142K",
-            unit: "total revenue",
-            prevValue: "Target: $200K",
-            graph: [90, 85, 70, 45, 35, 32, 33, 40, 55, 65, 72, 78, 82, 85, 88],
-          },
-        },
-        {
-          type: "slack",
-          severity: "green",
-          content: {
-            avatar: "👔",
-            author: "Jordan Chen (Urban Threads)",
-            time: "9:12 AM",
-            text: "Last night was rough but I appreciate how your team handled it. Let's talk Monday.",
-          },
-        },
-        {
-          type: "slack",
-          severity: "info",
-          content: {
-            avatar: "👤",
-            author: "CEO",
-            time: "9:30 AM",
-            text: "Good work team. We need a plan for what we tell customers, the board, and the public. What's the move?",
-          },
-        },
-        {
-          type: "slack",
-          severity: "green",
-          content: {
-            avatar: "💬",
-            author: "#incident-response",
-            time: "9:31 AM",
-            text: "😴 \"we did it\" / \"please let me sleep\" / 🎉 / \"never again\"",
-          },
-        },
-      ],
-      choices: [
-        {
-          letter: "A",
-          title: "Publish a detailed public post-mortem",
-          desc: "Full transparency: what broke, why, how you fixed it, and what you're changing. Share it on your engineering blog and send to Urban Threads.",
-        },
-        {
-          letter: "B",
-          title: "Internal retrospective only, private update to merchant",
-          desc: "Do a thorough internal retro. Share findings with Urban Threads privately. No public post — why air dirty laundry?",
-        },
-        {
-          letter: "C",
-          title: "Call Urban Threads first, then decide about public comms together",
-          desc: "Walk Jordan through everything on a call. Ask what they'd want to see publicly. Make the merchant a partner in the response, not a victim.",
-        },
-      ],
-      consequences: [
-        {
-          scores: { revenue: 5, trust: 15, morale: 10 },
-          text: "The post-mortem goes semi-viral in tech circles. \"ShopFlash's incident response is better than most companies 10x their size.\" Three merchants reach out saying they want to switch TO your platform because of how you handled it.",
-        },
-        {
-          scores: { revenue: 0, trust: 0, morale: 5 },
-          text: "The internal retro surfaces great improvements. But the last public memory of ShopFlash is the \"shipped to the moon\" tweet. Without a counter-narrative, that's the story.",
-        },
-        {
-          scores: { revenue: 10, trust: 10, morale: 10 },
-          text: "Jordan is impressed. \"No platform has ever walked me through an incident like this. Let's do a joint case study.\" Urban Threads renews for 2 years. Your team sees the direct impact of their 3 AM work.",
-        },
-      ],
-      transition: null,
-    },
-  ],
-};
-
-const RATINGS = [
-  {
-    min: 450,
-    title: "Chief Incident Officer",
-    desc: "You navigated the crisis like a seasoned pro. Your team trusts you, your merchant loves you, and the internet respects you.",
-  },
-  {
-    min: 380,
-    title: "Crisis Captain",
-    desc: "Strong decisions under pressure. A few rough patches but you kept the ship afloat and your team intact.",
-  },
-  {
-    min: 300,
-    title: "Firefighter",
-    desc: "You put out the fires, but got a few burns along the way. The good news? You learned a LOT tonight.",
-  },
-  {
-    min: 0,
-    title: "Chaos Agent",
-    desc: "It was a rough night. But here's the thing -- the best incident responders got there by surviving nights exactly like this. You'll be better next time.",
-  },
-];
-
-const CLOSING_MESSAGE =
-  "In real tech companies, incidents like this happen all the time. The best teams aren't the ones who never fail -- they're the ones who communicate, collaborate, and learn. Tonight, you practiced all three. Nice work.";
-
-// === CONSTANTS ===
-const METRICS = ["revenue", "trust", "morale"];
-const TOTAL_ROUNDS = SCENARIO.rounds.length;
-
-function clamp(val, min = 0, max = 100) {
-  return Math.max(min, Math.min(max, val));
-}
-
-function severityColor(severity) {
-  return severity === "critical" ? "red" : severity === "warning" ? "amber" : "green";
-}
 
 // === GAME STATE ===
 const state = {
-  teamName: "",
+  teamName: '',
   currentRound: 0,
-  scores: { revenue: 70, trust: 80, morale: 90 },
+  scores: { revenue: 60, trust: 60, morale: 60 },
   choices: [],
+  choiceLabels: [],
+  investigationComplete: false,
+  roundPhase: 'investigate',
 };
 
-// === DOM HELPERS ===
+// === BOOT SEQUENCE LINES ===
+const BOOT_LINES = [
+  'SHOPPSTER OPERATIONS CONSOLE v3.0',
+  '> Connecting to monitoring...',
+  '> Storefront: ONLINE',
+  '> Checkout: ONLINE',
+  '> Payments: ONLINE',
+  '> Inventory: ONLINE',
+  '',
+  '> TEAM {TEAM} — ONLINE',
+  '> STATUS: ALERT INCOMING',
+  '',
+  '[ PRESS ANY KEY OR WAIT TO CONTINUE ]',
+];
+
+// === ROUND DATA ===
+const ROUNDS = [
+  // ===== ROUND 1: Checkout Is Failing =====
+  {
+    roundNum: 1,
+    header: 'ROUND 1',
+    title: 'Checkout Is Failing',
+    situation: "Checkout error rate just crossed 5%. Multiple merchants reporting failed orders. Find the source.",
+    investigationType: 'dashboard',
+    investigationPrompt: 'INVESTIGATE: Click each service tab to find which one is causing the problem.',
+    lesson: "The service throwing errors isn't always the broken service. Checkout is failing, but inventory is the cause. In incidents, follow the dependency chain — the symptom is downstream, the cause is upstream.",
+    discussion: "Why might a service be 'slow' without returning any errors? What's the difference between a service that's down and one that's degraded?",
+    choices: [
+      {
+        label: 'A',
+        title: 'Add a timeout to checkout\'s inventory calls (2s max)',
+        desc: 'If inventory doesn\'t respond in 2 seconds, skip the stock check and let the order through. Some orders might oversell but checkout stops failing.',
+        consequence: "Checkout recovers immediately. A few orders might oversell on popular items, but the sale keeps running. Containment first — you can reconcile inventory later.",
+        scores: { revenue: 10, trust: 5, morale: 5 },
+      },
+      {
+        label: 'B',
+        title: 'Restart the inventory service',
+        desc: 'Maybe it\'s a memory leak or stuck connections. Restart and see if it recovers.',
+        consequence: "Inventory restarts. Latency drops for about 5 minutes, then climbs right back. The underlying problem is still there — you just delayed it.",
+        scores: { revenue: 0, trust: 0, morale: -5 },
+      },
+      {
+        label: 'C',
+        title: 'Scale up inventory — add more instances',
+        desc: 'More capacity should handle the load. Spin up 3 more inventory pods.',
+        consequence: "More inventory instances means more connections competing for the same database pool. Connection pool utilization goes from 98% to 100%. The problem gets worse, not better.",
+        scores: { revenue: -10, trust: -5, morale: -10 },
+      },
+    ],
+  },
+
+  // ===== ROUND 2: Trace the Cause =====
+  {
+    roundNum: 2,
+    header: 'ROUND 2',
+    title: 'Trace the Cause',
+    situation: "Checkout is stable for now, but inventory latency is still elevated. Something changed. Find out what.",
+    investigationType: 'logs',
+    investigationPrompt: 'INVESTIGATE: Read the logs. Select the 3 entries that explain why inventory is slow, then submit.',
+    lesson: "The change that causes an incident often happened hours or days before the incident starts. It's not always the most recent deploy — sometimes it's a latent bug that only triggers under specific conditions like high traffic. Check what changed recently, even if it seemed fine at the time.",
+    discussion: "The config change was deployed at 2:30 PM and worked fine for hours. The incident didn't start until 7 PM when traffic spiked. How would you find a problem like this if you only looked at 'what changed in the last 30 minutes'?",
+    choices: [
+      {
+        label: 'A',
+        title: 'Roll back deploy #2847 — disable batch stock validation',
+        desc: 'Undo the config change. We know it\'s the cause. Batch validation goes back to the old per-item method.',
+        consequence: "Connection pool utilization drops from 98% to 40% within minutes. Inventory latency returns to normal. The batch validation feature is off, but checkout works.",
+        scores: { revenue: 10, trust: 5, morale: 10 },
+      },
+      {
+        label: 'B',
+        title: 'Increase the database connection pool limit from 50 to 200',
+        desc: 'More connections means the pool won\'t fill up, even with batch queries.',
+        consequence: "Pool utilization drops to 25%, but the batch queries are still running at 4 seconds each. The database starts struggling with 200 concurrent connections — query latency creeps up for everything, not just inventory.",
+        scores: { revenue: 0, trust: 0, morale: -5 },
+      },
+      {
+        label: 'C',
+        title: 'Reduce traffic by enabling a checkout queue',
+        desc: 'Rate-limit how many checkouts can happen simultaneously. Fewer concurrent orders = less pressure on inventory.',
+        consequence: "Checkout now has a waiting room. Customers see 'Please wait, high demand...' while their cart times out. Merchants are losing sales by design. You're throttling paying customers instead of fixing the underlying problem.",
+        scores: { revenue: -20, trust: -10, morale: -5 },
+      },
+    ],
+  },
+
+  // ===== ROUND 3: The Bad Deploy =====
+  {
+    roundNum: 3,
+    header: 'ROUND 3',
+    title: 'The Bad Deploy',
+    situation: "Another engineer pushed a 'fix' 10 minutes ago. Checkout errors just spiked again — worse than before. Three deploys went out in the last 2 hours. One of them made things worse.",
+    investigationType: 'deploy',
+    investigationPrompt: 'INVESTIGATE: Examine the deploy timeline and error rate graph. Click the deploy that caused the spike.',
+    lesson: "Well-intentioned fixes during an incident can make things worse. When errors spike after a deploy, correlate timing first: which change went out right before the spike? Roll back first, investigate later. You can always re-deploy a corrected version.",
+    discussion: "Someone tried to help and made it worse. How do you handle that without making them feel terrible? This is where blameless culture matters.",
+    choices: [
+      {
+        label: 'A',
+        title: 'Roll back deploy #2853 immediately',
+        desc: 'Undo the batch size increase. Errors correlated directly with this deploy.',
+        consequence: "Error rate drops from 32% back to 8% within 2 minutes. The underlying issue is still there, but at least it's not getting worse. Your team can focus on a proper fix.",
+        scores: { revenue: 5, trust: 5, morale: 10 },
+      },
+      {
+        label: 'B',
+        title: 'Try to fix the batch size to a smaller value',
+        desc: 'The idea was right, the number was just too high. Push a new deploy with a smaller batch size.',
+        consequence: "The new deploy takes 15 minutes to write, test, and ship. During those 15 minutes, errors stay at 32%. It works, but you burned 15 minutes of a live sale trying to fix a fix.",
+        scores: { revenue: -10, trust: -5, morale: -5 },
+      },
+      {
+        label: 'C',
+        title: 'Roll back ALL three deploys to be safe',
+        desc: 'Not sure which one caused it. Roll back everything from the last 2 hours.',
+        consequence: "Rolling back deploy #2851 (the timeout increase) means checkout goes back to the shorter timeout — which will cause MORE failures. Rolling back #2852 removes monitoring you need. The shotgun approach creates new problems.",
+        scores: { revenue: -15, trust: -5, morale: -15 },
+      },
+    ],
+  },
+
+  // ===== ROUND 4: Payment Provider Down =====
+  {
+    roundNum: 4,
+    header: 'ROUND 4',
+    title: 'Payment Provider Down',
+    situation: "Inventory issues are stabilizing. Then your payment processor's status page goes red. Card transactions are failing. This isn't your code — their system is down.",
+    investigationType: 'thirdparty',
+    investigationPrompt: 'INVESTIGATE: Assess the situation. Check at least 3 sources before deciding.',
+    lesson: "When an external dependency goes down, you cannot fix it. Your options are: wait, switch, or work around. Each has trade-offs you can only evaluate with data. How long do their outages usually last? What alternatives do you have? What's the customer impact of each option? Check the data before deciding.",
+    discussion: "You depend on systems you don't control. How do you prepare for something you can't prevent? What would you want to have in place BEFORE this happens?",
+    choices: [
+      {
+        label: 'A',
+        title: 'Enable the transaction retry queue',
+        desc: 'Let customers place orders now. Queue the payment. Retry when the provider recovers. Customers see "Payment processing — confirmation shortly."',
+        consequence: "Orders keep flowing for all payment methods. When the provider recovers 40 minutes later, 94% of charges go through. The 6% that fail need manual follow-up, but the sale wasn't interrupted.",
+        scores: { revenue: 10, trust: 5, morale: 5 },
+      },
+      {
+        label: 'B',
+        title: 'Switch to the backup payment provider',
+        desc: 'Activate the secondary provider. Credit/debit works immediately. Digital wallet users (25%) see an error.',
+        consequence: "Credit card checkouts resume in 5 minutes. But 25% of customers using digital wallets can't pay. Some switch to card, some leave. You saved most of the revenue but lost the wallet segment.",
+        scores: { revenue: 0, trust: -5, morale: 0 },
+      },
+      {
+        label: 'C',
+        title: 'Wait for the provider to recover',
+        desc: 'Their status page says investigating. Could be 15 minutes. Put up a banner and wait.',
+        consequence: "15 minutes pass. Then 30. Then 45. The outage lasts 55 minutes. Zero orders completed during that time. The merchant lost their peak hour.",
+        scores: { revenue: -20, trust: -15, morale: -10 },
+      },
+    ],
+  },
+
+  // ===== ROUND 5: The Fix =====
+  {
+    roundNum: 5,
+    header: 'ROUND 5',
+    title: 'The Fix',
+    situation: "Payment provider is back. The immediate fires are out. But the root cause — the inventory connection pool issue — is still there. Traffic is still elevated. You need a real fix.",
+    investigationType: 'diagram',
+    investigationPrompt: 'REVIEW THE SYSTEM: Study the failure cascade, then select your fix approach.',
+    lesson: "In an incident, 'good enough now' often beats 'perfect later.' But once the bleeding stops, take the time to fix it properly. The options here aren't about speed — they're about which trade-offs you're comfortable with.",
+    discussion: "Two of these options are reasonable — there's no single 'right' answer. What made you choose the one you did? What risk were you most worried about?",
+    choices: [
+      {
+        label: 'A',
+        title: 'Rewrite batch validation to use smaller queries',
+        desc: 'Break the big query into pages of 20 items. Each query is fast, releases the connection quickly. 25 minutes to implement.',
+        consequence: "The paginated queries work. Each one takes 50ms instead of 4 seconds. Connection pool drops to 30% utilization. Batch validation is back online and working properly.",
+        scores: { revenue: 5, trust: 10, morale: 10 },
+      },
+      {
+        label: 'B',
+        title: 'Add a connection pool timeout (500ms max hold)',
+        desc: 'Force-close any connection held longer than 500ms. Prevents pool exhaustion. 10 minutes to deploy.',
+        consequence: "Pool exhaustion stops. But batch queries get killed mid-execution — some stock checks return incomplete results. A few orders have wrong availability shown. Fast fix, but imprecise.",
+        scores: { revenue: 5, trust: 0, morale: 0 },
+      },
+      {
+        label: 'C',
+        title: 'Keep batch validation disabled, fix it next week',
+        desc: 'The rollback is working. Don\'t touch it during an active incident. Fix it properly during business hours.',
+        consequence: "Nothing breaks. The feature stays off. The sale finishes on the old per-item validation. Your team is relieved, but the batch validation feature remains broken until someone picks it up.",
+        scores: { revenue: 0, trust: 5, morale: 5 },
+      },
+    ],
+  },
+
+  // ===== ROUND 6: The Edge Case =====
+  {
+    roundNum: 6,
+    header: 'ROUND 6',
+    title: 'The Edge Case',
+    situation: "Things are stable for most merchants. But support has 12 tickets from shops where checkout is STILL failing. Something about these shops is different.",
+    investigationType: 'edgecase',
+    investigationPrompt: 'INVESTIGATE: Compare the working and broken shops. What configuration is causing the issue?',
+    lesson: "Edge cases almost always come from combinations of features, not single features. Multi-currency alone is fine. Custom shipping alone is fine. But shipping calculator app + the timeout change = broken. When debugging, compare working vs. broken and look for what's DIFFERENT — especially combinations.",
+    discussion: "Was it obvious which configuration was the problem? How do you approach debugging when the answer is a combination of things, not one thing?",
+    choices: [
+      {
+        label: 'A',
+        title: 'Contact app developers and disable shipping calc for affected shops',
+        desc: 'Explain the timeout incompatibility. Disable the app. Affected shops fall back to standard shipping rates.',
+        consequence: "Affected shops recover within minutes. App developers aren't thrilled but understand. They can update their timeout. All shops are now functional.",
+        scores: { revenue: 5, trust: 10, morale: 5 },
+      },
+      {
+        label: 'B',
+        title: 'Revert the checkout timeout back to 10s for shops with shipping calc apps',
+        desc: 'Create a per-shop config override. Shops with the app get the old timeout. Everyone else keeps the new one.',
+        consequence: "Works, but you now have two different timeout configurations to maintain and test. Your team flags it as tech debt. Functional but fragile.",
+        scores: { revenue: 0, trust: 5, morale: -5 },
+      },
+      {
+        label: 'C',
+        title: 'Revert the checkout timeout back to 10s for ALL shops',
+        desc: 'Remove the timeout change entirely. It\'s causing more problems than it solves.',
+        consequence: "This was your Round 1 fix. Reverting it means checkout starts failing for EVERYONE again, not just the 12 shops with the app issue. You just un-fixed the original problem.",
+        scores: { revenue: -15, trust: -10, morale: -15 },
+      },
+    ],
+  },
+
+  // ===== ROUND 7: The Retrospective =====
+  {
+    roundNum: 7,
+    header: 'ROUND 7',
+    title: 'The Retrospective',
+    situation: "Next morning. The incident is over. Your team is reviewing what happened.",
+    investigationType: 'timeline',
+    investigationPrompt: 'INVESTIGATE: Categorize each event as ROOT CAUSE, SYMPTOM, or RESPONSE.',
+    lesson: "Separate what you can control from what you can't. Traffic spikes and third-party outages will happen — you build resilience for those. Config bugs and bad deploys are preventable — you build process for those. A good retro focuses action items on what's actually in your control.",
+    discussion: "Of the two preventable causes — the untested config change and the bad deploy during the incident — which would you prioritize fixing first? Why?",
+    choices: [
+      {
+        label: 'A',
+        title: 'Write specific action items: load test config changes + freeze deploys during incidents',
+        desc: 'Two clear, measurable process changes. Assign owners and deadlines.',
+        consequence: "Two action items, two owners, two deadlines. Three months later, a similar traffic spike hits. The batch validation code was load tested this time. It holds. Deploy freeze during incidents is policy. No one pushes a 'fix' that makes things worse.",
+        scores: { revenue: 10, trust: 10, morale: 10 },
+      },
+      {
+        label: 'B',
+        title: 'Focus on the config change — add load testing for inventory service changes',
+        desc: 'The config change was the trigger. Catch that and the rest doesn\'t happen.',
+        consequence: "Load testing catches the next batch validation bug before it ships. But without a deploy freeze policy, another engineer pushes an untested fix during the next incident. Same pattern, different trigger.",
+        scores: { revenue: 5, trust: 5, morale: 5 },
+      },
+      {
+        label: 'C',
+        title: 'Schedule a longer retro for next week',
+        desc: 'Team is tired. Quick summary now, deeper analysis when people are rested.',
+        consequence: "Next week, two people are on vacation. The week after, priorities shifted. The retro never happens. Two months later, a similar cascade occurs. Someone says: 'Didn't this happen before?'",
+        scores: { revenue: -5, trust: -10, morale: -5 },
+      },
+    ],
+  },
+];
+
+// === LOG ENTRIES (Round 2 Investigation) ===
+// ALL entries display at the same visual weight — no color coding by level
+const LOG_ENTRIES = [
+  { time: '14:32:07', source: 'deploy-bot',    text: 'Deploy #2847 completed: inventory-service config update — "enable batch stock validation for high-volume merchants"', isKey: true },
+  { time: '17:45:12', source: 'inventory',      text: 'Connection pool stats: 38/50 active connections (76% utilization)', isKey: false },
+  { time: '18:01:33', source: 'checkout',        text: 'Order #991204 completed successfully — 340ms total', isKey: false },
+  { time: '18:30:15', source: 'storefront',      text: 'Product page cache refreshed for merchant threads-and-co — 12,847 products indexed', isKey: false },
+  { time: '19:00:02', source: 'inventory',       text: 'Connection pool stats: 49/50 active connections (98% utilization)', isKey: true },
+  { time: '19:00:44', source: 'inventory',       text: 'Query took 4,200ms: SELECT stock_level FROM inventory WHERE merchant_id = 7741 AND variant_id IN (batch of 200)', isKey: true },
+  { time: '19:01:12', source: 'checkout',        text: 'Timeout waiting for inventory response: order #994501 — inventory call exceeded 10s', isKey: false },
+  { time: '19:01:18', source: 'database',        text: 'Slow query log: 6 queries averaging 3,800ms on inventory_db — all batch SELECT operations', isKey: false },
+  { time: '19:01:30', source: 'load-balancer',   text: 'Healthy backends for inventory-service: 4/4', isKey: false },
+  { time: '19:02:01', source: 'checkout',        text: 'Order #994502 failed: upstream timeout — inventory-service', isKey: false },
+];
+
+// === DEPLOY DATA (Round 3 Investigation) ===
+const DEPLOYS = [
+  {
+    id: '#2851',
+    time: '17:15',
+    title: 'Increase checkout request timeout from 10s to 30s',
+    author: 'On-call engineer',
+    correct: false,
+    explanation: 'This was your fix from Round 1. Error rate stayed flat after this deploy — it helped.',
+  },
+  {
+    id: '#2852',
+    time: '18:45',
+    title: 'Add connection pool monitoring metrics to inventory service',
+    author: 'Observability team',
+    correct: false,
+    explanation: 'Just added logging. No functional change. Error rate stayed flat.',
+  },
+  {
+    id: '#2853',
+    time: '19:12',
+    title: 'Fix: increase inventory batch size to reduce number of queries',
+    author: 'Backend engineer',
+    correct: true,
+    explanation: 'Increasing batch size made each query even larger and slower. Connection pool hit 100%. Errors spiked from 8% to 32% immediately after this deploy.',
+  },
+];
+
+// Error rate data points for the graph (time: 17:00 to 19:30)
+const ERROR_RATE_DATA = [
+  8, 8, 8, 8, 8, 8, 8, 8,    // 17:00-17:30: stable at 8%
+  8, 7, 7, 7, 7, 7, 7, 8,    // 17:30-18:50: flat/slight improvement
+  8, 32, 35, 33,              // 19:10-19:30: spike after deploy #2853
+];
+
+// === THIRD-PARTY SOURCES (Round 4 Investigation) ===
+const THIRD_PARTY_SOURCES = [
+  {
+    id: 'provider-status',
+    label: 'Payment Provider Status Page',
+    icon: '&#9679;',
+    content: 'MAJOR INCIDENT: Processing API returning errors for 15% of transactions. Investigating. No ETA. Updated 4 min ago.',
+  },
+  {
+    id: 'error-dashboard',
+    label: 'Your Checkout Error Dashboard',
+    icon: '&#9632;',
+    content: 'Checkout completion rate: dropped from 91% to 68%. Payment step failures: 31%. All other checkout steps normal.',
+  },
+  {
+    id: 'provider-history',
+    label: "Provider Incident History",
+    icon: '&#9650;',
+    content: 'Last 3 incidents: resolved in 22 min, 1 hr 10 min, and 3 hrs. Frequency: roughly once per quarter.',
+  },
+  {
+    id: 'alt-payments',
+    label: 'Alternative Payment Methods',
+    icon: '&#9830;',
+    content: "Secondary provider configured. Supports credit/debit cards only. Does NOT support digital wallets (used by ~25% of shoppers). Last tested in production: 6 weeks ago.",
+  },
+  {
+    id: 'order-queue',
+    label: 'Transaction Retry Queue',
+    icon: '&#9733;',
+    content: "Platform can queue failed transactions and retry when provider recovers. Historical retry success rate: 94%. Customers see 'Payment processing — confirmation shortly.' Average retry delay: 2-3 minutes.",
+  },
+];
+
+// === SHOP DATA (Round 6 Investigation) ===
+const SHOP_DATA = [
+  {
+    name: 'Threads & Co',
+    theme: 'Custom',
+    currency: 'USD',
+    shipping: 'Standard',
+    checkoutApps: 'None',
+    status: 'working',
+  },
+  {
+    name: 'GreenLeaf',
+    theme: 'Default',
+    currency: 'USD + EUR',
+    shipping: 'Standard',
+    checkoutApps: '1 (reviews widget)',
+    status: 'working',
+  },
+  {
+    name: 'Luxe Studio',
+    theme: 'Custom',
+    currency: 'USD + GBP + CAD',
+    shipping: 'Custom rules',
+    checkoutApps: '2 (shipping calc + tax calc)',
+    status: 'broken',
+  },
+  {
+    name: 'FitDirect',
+    theme: 'Default',
+    currency: 'USD + EUR + JPY',
+    shipping: 'Custom rules',
+    checkoutApps: '3 (shipping calc + loyalty + upsell)',
+    status: 'broken',
+  },
+];
+
+const EDGE_CASE_OPTIONS = [
+  { id: 'plan', label: 'Pro or Enterprise plan', correct: false },
+  { id: 'currency', label: 'Multi-currency enabled', correct: false },
+  { id: 'shipping-calc', label: 'Custom shipping rules with shipping calculator app', correct: true },
+  { id: 'theme', label: 'Custom theme', correct: false },
+];
+
+// === TIMELINE EVENTS (Round 7 Investigation) — 8 events ===
+const TIMELINE_EVENTS = [
+  { text: 'Inventory service config change deployed at 2:30 PM — enabled batch stock validation', correctTag: 'root-cause' },
+  { text: 'Traffic increase from Threads & Co sale beginning at 6 PM', correctTag: 'root-cause' },
+  { text: 'Inventory latency climbs to 9,800ms', correctTag: 'symptom' },
+  { text: 'Database connection pool reaches 98% utilization', correctTag: 'symptom' },
+  { text: 'Checkout error rate spikes to 8%', correctTag: 'symptom' },
+  // Index 5: dynamic — team's R1 choice
+  { text: null, correctTag: 'response', dynamic: 'r1' },
+  { text: 'Deploy #2853 increases batch size, errors spike to 32%', correctTag: 'root-cause' },
+  { text: 'Payment provider outage — card transactions failing', correctTag: 'root-cause' },
+];
+
+// === RATINGS ===
+const RATINGS = [
+  { min: 230, title: 'Chief Incident Officer', desc: "You investigated before acting, rolled back when needed, and made informed trade-offs at every step. Your team would follow you into the next incident." },
+  { min: 190, title: 'Crisis Captain', desc: "Solid decisions overall. A few missteps, but you kept things from getting worse and your team intact." },
+  { min: 150, title: 'Firefighter', desc: "You put out fires, but took some burns along the way. The good news: you learned what not to do next time." },
+  { min: 0,   title: 'Chaos Agent', desc: "Rough night. But the best incident responders got there by surviving nights exactly like this." },
+];
+
+// === SKILLS LIST ===
+const SKILLS = [
+  'Reading Dashboards & Metrics',
+  'Tracing Root Cause Through Logs',
+  'Deploy Correlation & Rollback',
+  'Third-Party Dependency Management',
+  'Technical Trade-off Analysis',
+  'Edge Case Investigation',
+  'Blameless Retrospectives',
+];
+
+// ============================================================
+// DOM REFERENCES
+// ============================================================
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
-function showScreen(id) {
-  $$(".screen").forEach((s) => s.classList.remove("active"));
-  $(`#${id}`).classList.add("active");
-  window.scrollTo(0, 0);
+const screens = {
+  landing: $('#landing-screen'),
+  boot: $('#boot-screen'),
+  game: $('#game-screen'),
+  interlude: $('#interlude-screen'),
+  end: $('#end-screen'),
+};
+
+// ============================================================
+// SCREEN MANAGEMENT
+// ============================================================
+function showScreen(name) {
+  // Trigger CRT flicker transition
+  const transition = $('#screen-transition');
+  transition.classList.remove('active');
+  void transition.offsetWidth; // force reflow
+  transition.classList.add('active');
+
+  setTimeout(() => {
+    Object.values(screens).forEach(s => s.classList.remove('active'));
+    screens[name].classList.add('active');
+    window.scrollTo(0, 0);
+  }, 150);
 }
 
-// === RENDERING FUNCTIONS ===
+// ============================================================
+// BOOT SEQUENCE
+// ============================================================
+let bootTimeout = null;
+let bootComplete = false;
 
-function wrapPanel(severity, delay, innerHTML) {
-  return `<div class="situation-panel severity-${severity}" style="animation-delay:${delay}s">${innerHTML}</div>`;
-}
+function startBootSequence() {
+  showScreen('boot');
+  const bootText = $('#boot-text');
+  const cursor = $('#boot-cursor');
+  bootText.innerHTML = '';
+  bootComplete = false;
 
-function renderSituationElement(item, index) {
-  const delay = index * 0.1;
+  const lines = BOOT_LINES.map(l => l.replace('{TEAM}', state.teamName || 'ALPHA'));
+  let lineIndex = 0;
 
-  switch (item.type) {
-    case "monitor":
-      return renderMonitor(item.content, item.severity, delay);
-    case "pager":
-      return renderPager(item.content, delay);
-    case "slack":
-      return renderSlack(item.content, item.severity, delay);
-    case "tweet":
-      return renderTweet(item.content, item.severity, delay);
-    case "email":
-      return renderEmail(item.content, item.severity, delay);
-    case "chatbot":
-      return renderChatbot(item.content, item.severity, delay);
-    case "stat":
-      return renderStat(item.content, item.severity, delay);
-    case "diagram":
-      return renderDiagram(item.content, item.severity, delay);
-    case "clock":
-      return renderClock(item.content, delay);
-    default:
-      return "";
-  }
-}
+  function showNextLine() {
+    if (bootComplete) return;
+    if (lineIndex >= lines.length) {
+      bootComplete = true;
+      setTimeout(() => {
+        if (!bootComplete) return; // already skipped
+        startRound(0);
+      }, 1500);
+      return;
+    }
 
-function renderMonitor(c, severity, delay) {
-  const bars = c.graph
-    .map((v) => {
-      const cls = v > 80 ? "spike" : v > 50 ? "warn" : "";
-      return `<div class="bar ${cls}" style="height:${v}%"></div>`;
-    })
-    .join("");
-  const valClass = `stat-${severityColor(severity)}`;
-  return wrapPanel(severity, delay, `
-      <div class="monitor-card">
-        <div class="monitor-title">${c.title}</div>
-        <div class="monitor-stat">
-          <span class="stat-value ${valClass}">${c.value}</span>
-          <span class="stat-unit">${c.unit}</span>
-        </div>
-        <div class="monitor-prev-value">was ${c.prevValue}</div>
-        <div class="monitor-graph">${bars}</div>
-      </div>`);
-}
+    const line = lines[lineIndex];
+    const div = document.createElement('div');
+    div.className = 'boot-line';
+    div.textContent = line;
+    bootText.appendChild(div);
+    lineIndex++;
 
-function renderPager(c, delay) {
-  return wrapPanel("critical", delay, `
-      <div class="pager-alert">
-        <span class="pager-icon">🔔</span>
-        <span class="pager-text">${c.text}</span>
-      </div>`);
-}
-
-function renderSlack(c, severity, delay) {
-  return `
-    <div class="situation-panel severity-${severity}" style="animation-delay:${delay}s">
-      <div class="fake-ui">
-        <div class="ui-label"><div class="dot ${severity === "critical" ? "red" : severity === "warning" ? "amber" : "green"}"></div> SLACK</div>
-        <div class="slack-msg">
-          <div class="slack-avatar">${c.avatar}</div>
-          <div class="slack-body">
-            <div class="slack-author">${c.author} <span class="slack-time">${c.time}</span></div>
-            <div class="slack-text">${c.text}</div>
-          </div>
-        </div>
-      </div>
-    </div>`;
-}
-
-function renderTweet(c, severity, delay) {
-  const verified = c.verified
-    ? ' <span class="tweet-verified">&#10003;</span>'
-    : "";
-  const metricsHTML = (c.metrics.replies || c.metrics.retweets || c.metrics.likes)
-    ? `<div class="tweet-metrics">
-        ${c.metrics.replies ? `<span>💬 ${c.metrics.replies}</span>` : ''}
-        ${c.metrics.retweets ? `<span>🔁 ${c.metrics.retweets}</span>` : ''}
-        ${c.metrics.likes ? `<span>❤️ ${c.metrics.likes}</span>` : ''}
-      </div>`
-    : '';
-  return `
-    <div class="situation-panel severity-${severity}" style="animation-delay:${delay}s">
-      <div class="tweet-card">
-        <div class="tweet-header">
-          <div class="tweet-avatar">🐦</div>
-          <div>
-            <div class="tweet-name">${c.name}${verified}</div>
-            <div class="tweet-handle">${c.handle}</div>
-          </div>
-        </div>
-        <div class="tweet-text">${c.text}</div>
-        ${metricsHTML}
-      </div>
-    </div>`;
-}
-
-function renderEmail(c, severity, delay) {
-  return `
-    <div class="situation-panel severity-${severity}" style="animation-delay:${delay}s">
-      <div class="email-card">
-        <div class="email-header"><strong>From:</strong> ${c.from}<br><strong>To:</strong> ${c.to}</div>
-        <div class="email-subject">${c.subject}</div>
-        <div class="email-body">${c.body}</div>
-      </div>
-    </div>`;
-}
-
-function renderChatbot(c, severity, delay) {
-  const msgs = c.messages
-    .map(
-      (m) => `
-    <div class="chatbot-msg ${m.role === "user" ? "user-msg" : "bot-msg"}">
-      <div class="chatbot-label">${m.role === "user" ? "CUSTOMER" : "SMARTBOT"}</div>
-      <div class="chatbot-bubble">${m.text}</div>
-    </div>`
-    )
-    .join("");
-  return `
-    <div class="situation-panel severity-${severity}" style="animation-delay:${delay}s">
-      <div class="fake-ui">
-        <div class="ui-label"><div class="dot red"></div> SMARTBOT CONVERSATION</div>
-        <div class="chatbot-convo">
-          ${msgs}
-        </div>
-        <div class="chatbot-correction">&#9888; ${c.correction}</div>
-      </div>
-    </div>`;
-}
-
-function renderStat(c, severity, delay) {
-  return `
-    <div class="situation-panel severity-${severity}" style="animation-delay:${delay}s">
-      <div class="stat-counter">
-        <span class="counter-value">${c.value}</span>
-        <span class="counter-label">${c.label}</span>
-      </div>
-    </div>`;
-}
-
-function renderDiagram(c, severity, delay) {
-  const lines = c.lines
-    .map((l) => {
-      if (l.startsWith("  →")) {
-        return `<span class="arrow">  →</span>${l.slice(3)}`;
-      }
-      return `<span class="highlight">${l}</span>`;
-    })
-    .join("\n");
-  return `
-    <div class="situation-panel severity-${severity}" style="animation-delay:${delay}s">
-      <div class="fake-ui">
-        <div class="ui-label"><div class="dot amber"></div> ROOT CAUSE ANALYSIS</div>
-      </div>
-      <div class="diagram-card"><pre>${lines}</pre></div>
-    </div>`;
-}
-
-function renderClock(c, delay) {
-  return `
-    <div class="situation-panel severity-warning" style="animation-delay:${delay}s">
-      <div class="clock-label">${c.label}</div>
-      <div class="clock-display">${c.time}</div>
-    </div>`;
-}
-
-// === SCORE BAR ===
-
-function updateScoreBar(animate) {
-  const s = state.scores;
-  const vals = { revenue: s.revenue, trust: s.trust, morale: s.morale };
-
-  for (const key of ["revenue", "trust", "morale"]) {
-    const val = Math.max(0, Math.min(100, vals[key]));
-    const bar = $(`#${key}-bar`);
-    const valEl = $(`#${key}-value`);
-
-    bar.style.width = val + "%";
-    valEl.textContent = val;
-
-    // Color coding
-    bar.classList.remove("bar-low", "bar-mid");
-    if (val <= 30) bar.classList.add("bar-low");
-    else if (val <= 50) bar.classList.add("bar-mid");
+    bootTimeout = setTimeout(showNextLine, 700);
   }
 
-  // Progress
-  const dotsEl = $("#progress-dots");
-  dotsEl.innerHTML = "";
-  for (let i = 0; i < 6; i++) {
-    const dot = document.createElement("div");
-    dot.className = "progress-dot";
-    if (i < state.currentRound) dot.classList.add("completed");
-    else if (i === state.currentRound) dot.classList.add("current");
-    dotsEl.appendChild(dot);
-  }
-  $("#progress-label").textContent = `Round ${state.currentRound + 1} of 6`;
+  showNextLine();
 }
 
-function showScoreDeltas(scores) {
-  for (const key of ["revenue", "trust", "morale"]) {
-    const delta = scores[key];
-    if (delta === 0) continue;
-    const el = $(`#${key}-delta`);
-    el.textContent = (delta > 0 ? "+" : "") + delta;
-    el.className = "metric-delta " + (delta > 0 ? "show-positive" : "show-negative");
-
-    // Reset after animation
-    setTimeout(() => {
-      el.className = "metric-delta";
-    }, 1500);
-  }
+function skipBoot() {
+  bootComplete = true;
+  if (bootTimeout) clearTimeout(bootTimeout);
+  startRound(0);
 }
 
-// === GAME PHASES ===
+// ============================================================
+// SCORE MANAGEMENT
+// ============================================================
+function updateScoreDisplay(deltas) {
+  const metrics = ['revenue', 'trust', 'morale'];
+  metrics.forEach(m => {
+    const val = Math.max(0, Math.min(100, state.scores[m]));
+    state.scores[m] = val;
 
-function showSituation() {
-  state.phase = "situation";
-  const round = SCENARIO.rounds[state.currentRound];
-  const content = $("#game-content");
+    const valueEl = $(`#${m}-value`);
+    const barEl = $(`#${m}-bar`);
+    const deltaEl = $(`#${m}-delta`);
 
-  const situationHTML = round.situation
-    .map((item, i) => renderSituationElement(item, i))
-    .join("");
+    // Animate value
+    valueEl.textContent = val;
+    barEl.style.width = val + '%';
 
-  const choicesHTML = round.choices
-    .map(
-      (c, i) => `
-    <button class="choice-btn" data-choice="${i}">
-      <div class="choice-letter">OPTION ${c.letter}</div>
-      <div class="choice-title">${c.title}</div>
-      <div class="choice-desc">${c.desc}</div>
-    </button>`
-    )
-    .join("");
+    // Low threshold warning
+    if (val <= 30) {
+      barEl.classList.add('low');
+    } else {
+      barEl.classList.remove('low');
+    }
 
-  content.innerHTML = `
-    <h2 class="round-title">${round.title}</h2>
-    ${situationHTML}
-    <div class="choices-container">
-      <div class="choices-header">// WHAT'S YOUR CALL?</div>
-      ${choicesHTML}
-    </div>`;
-
-  updateScoreBar();
-
-  // Attach choice handlers
-  content.querySelectorAll(".choice-btn").forEach((btn) => {
-    btn.addEventListener("click", () => handleChoice(parseInt(btn.dataset.choice)));
-  });
-
-  // Scroll to top of content
-  content.scrollTo?.(0, 0);
-  window.scrollTo(0, 0);
-}
-
-function handleChoice(choiceIndex) {
-  const round = SCENARIO.rounds[state.currentRound];
-  const consequence = round.consequences[choiceIndex];
-  const choice = round.choices[choiceIndex];
-
-  // Record choice
-  state.choices.push({
-    roundIndex: state.currentRound,
-    choiceIndex: choiceIndex,
-  });
-
-  // Highlight selected choice, disable all
-  const btns = $$(".choice-btn");
-  btns.forEach((btn, i) => {
-    btn.disabled = true;
-    if (i === choiceIndex) {
-      btn.classList.add("selected");
+    // Show delta
+    if (deltas && deltas[m] !== undefined && deltas[m] !== 0) {
+      const d = deltas[m];
+      deltaEl.textContent = (d > 0 ? '+' : '') + d;
+      deltaEl.className = 'metric-delta ' + (d > 0 ? 'positive' : 'negative');
+      setTimeout(() => { deltaEl.textContent = ''; deltaEl.className = 'metric-delta'; }, 2500);
     }
   });
-
-  // After brief delay, show consequence
-  setTimeout(() => {
-    showConsequence(consequence, choice, round);
-  }, 600);
 }
 
-function showConsequence(consequence, choice, round) {
-  state.phase = "consequence";
-  const content = $("#game-content");
+function updateProgressDots() {
+  const container = $('#progress-dots');
+  container.innerHTML = '';
+  for (let i = 0; i < 7; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'progress-dot';
+    if (i < state.currentRound) dot.classList.add('completed');
+    if (i === state.currentRound) dot.classList.add('current');
+    container.appendChild(dot);
+  }
+  $('#progress-label').textContent = `ROUND ${state.currentRound + 1}/7`;
+}
 
-  const scoreChanges = [
-    { label: "Revenue", value: consequence.scores.revenue },
-    { label: "Trust", value: consequence.scores.trust },
-    { label: "Morale", value: consequence.scores.morale },
+// ============================================================
+// ROUND RENDERING
+// ============================================================
+function startRound(roundIndex) {
+  state.currentRound = roundIndex;
+  state.investigationComplete = false;
+  state.roundPhase = 'investigate';
+
+  showScreen('game');
+  updateScoreDisplay();
+  updateProgressDots();
+  $('#display-team-name').textContent = state.teamName || 'TEAM ALPHA';
+
+  const round = ROUNDS[roundIndex];
+  const content = $('#game-content');
+  content.innerHTML = '';
+
+  // Round header + title
+  content.innerHTML = `
+    <div class="round-header">${round.header}</div>
+    <div class="round-title">"${round.title}"</div>
+    <div class="situation-text">${round.situation}</div>
+    <div id="investigation-area"></div>
+    <div id="choices-area"></div>
+    <div id="consequence-area"></div>
+  `;
+
+  renderInvestigation(round);
+  renderChoicesLocked(round);
+}
+
+// ============================================================
+// INVESTIGATION RENDERERS
+// ============================================================
+function renderInvestigation(round) {
+  const area = $('#investigation-area');
+
+  switch (round.investigationType) {
+    case 'dashboard': renderDashboardInvestigation(area, round); break;
+    case 'logs': renderLogInvestigation(area, round); break;
+    case 'deploy': renderDeployInvestigation(area, round); break;
+    case 'thirdparty': renderThirdPartyInvestigation(area, round); break;
+    case 'diagram': renderDiagramInvestigation(area, round); break;
+    case 'edgecase': renderEdgeCaseInvestigation(area, round); break;
+    case 'timeline': renderTimelineInvestigation(area, round); break;
+  }
+}
+
+// --- ROUND 1: Dashboard Tabs ---
+function renderDashboardInvestigation(area, round) {
+  const tabs = [
+    { id: 'checkout', label: 'CHECKOUT', critical: false },
+    { id: 'inventory', label: 'INVENTORY', critical: true },
+    { id: 'storefront', label: 'STOREFRONT', critical: false },
   ];
 
-  const changesHTML = scoreChanges
-    .map((sc) => {
-      const cls =
-        sc.value > 0 ? "positive" : sc.value < 0 ? "negative" : "neutral";
-      const prefix = sc.value > 0 ? "+" : "";
-      return `<div class="score-change ${cls}">${sc.label} ${prefix}${sc.value}</div>`;
-    })
-    .join("");
+  let clickedTabs = new Set();
 
-  const isLastRound = state.currentRound >= SCENARIO.rounds.length - 1;
-  const transitionHTML = round.transition
-    ? `<div class="transition-text">${round.transition}</div>`
-    : "";
-
-  const btnText = isLastRound ? "See Results" : "Continue";
-
-  content.innerHTML = `
-    <div class="consequence-container">
-      <h2 class="round-title">${round.title}</h2>
-      <div class="consequence-card">
-        <div class="consequence-label">// YOUR CHOICE: ${choice.title.toUpperCase()}</div>
-        <div class="consequence-text">${consequence.text}</div>
-        <div class="score-changes">${changesHTML}</div>
+  area.innerHTML = `
+    <div class="investigation-panel">
+      <div class="investigation-header"><span class="blink-icon"></span> ${round.investigationPrompt}</div>
+      <div class="dashboard-tabs" id="dash-tabs"></div>
+      <div class="dashboard-content" id="dash-content">
+        <div style="color: var(--text-dim); text-align: center; padding: 30px;">Click a tab above to inspect metrics</div>
       </div>
-      ${transitionHTML}
-      <button class="btn-continue" id="btn-next">${btnText}</button>
-    </div>`;
+      <div id="dash-status"></div>
+    </div>
+  `;
 
-  // Apply score changes with delay for animation
-  setTimeout(() => {
-    showScoreDeltas(consequence.scores);
-    state.scores.revenue = Math.max(0, Math.min(100, state.scores.revenue + consequence.scores.revenue));
-    state.scores.trust = Math.max(0, Math.min(100, state.scores.trust + consequence.scores.trust));
-    state.scores.morale = Math.max(0, Math.min(100, state.scores.morale + consequence.scores.morale));
-    updateScoreBar();
-  }, 300);
+  const tabContainer = $('#dash-tabs');
+  tabs.forEach(tab => {
+    const btn = document.createElement('button');
+    btn.className = 'dashboard-tab';
+    btn.textContent = tab.label;
+    btn.dataset.tabId = tab.id;
+    btn.addEventListener('click', () => {
+      // Mark all tabs as inactive visually, set this one active
+      tabContainer.querySelectorAll('.dashboard-tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      clickedTabs.add(tab.id);
 
-  // Next button
-  $("#btn-next").addEventListener("click", () => {
-    if (isLastRound) {
-      showEndScreen();
-    } else {
-      state.currentRound++;
-      showSituation();
-    }
+      showDashboardTab(tab);
+
+      if (tab.critical) {
+        btn.classList.add('critical-found');
+        completeInvestigation(round);
+      }
+    });
+    tabContainer.appendChild(btn);
   });
-
-  window.scrollTo(0, 0);
 }
 
-function showEndScreen() {
-  state.phase = "end";
-  showScreen("end-screen");
+function showDashboardTab(tab) {
+  const content = $('#dash-content');
+  if (tab.id === 'inventory') {
+    // Inventory: low error rate but VERY high latency — this is the clue
+    const bars = Array.from({length: 20}, (_, i) => {
+      const height = i < 10 ? (8 + Math.random() * 10) : (40 + i * 3 + Math.random() * 10);
+      const isSpike = i >= 10;
+      return `<div class="metric-bar ${isSpike ? 'spike' : ''}" style="height:${Math.min(height, 98)}%"></div>`;
+    }).join('');
 
-  const s = state.scores;
-  const total = s.revenue + s.trust + s.morale;
+    content.innerHTML = `
+      <div class="metric-graph">${bars}</div>
+      <div class="metric-status critical">LATENCY p99: 9,800ms (normal: 150ms) | ERROR RATE: 0.1% (normal)</div>
+      <div class="critical-badge">Inventory latency is 65x normal. Not returning errors — just slow. Checkout is timing out waiting for inventory to respond. You found the source.</div>
+    `;
+  } else if (tab.id === 'checkout') {
+    const bars = Array.from({length: 20}, (_, i) => {
+      const height = i < 12 ? (10 + Math.random() * 15) : (50 + Math.random() * 40);
+      const isSpike = i >= 12;
+      return `<div class="metric-bar ${isSpike ? 'spike' : ''}" style="height:${height}%"></div>`;
+    }).join('');
+    content.innerHTML = `
+      <div class="metric-graph">${bars}</div>
+      <div class="metric-status critical">ERROR RATE: 8.2% (normal: 0.3%) | LATENCY p99: 12,400ms (normal: 800ms)</div>
+      <div style="color: var(--amber); font-family: var(--font-mono); font-size: 0.5rem; margin-top: 8px; letter-spacing: 1px;">Checkout errors are high, but is checkout the cause or the victim? Check other services.</div>
+    `;
+  } else {
+    const bars = Array.from({length: 20}, () => {
+      const height = 8 + Math.random() * 12;
+      return `<div class="metric-bar" style="height:${height}%"></div>`;
+    }).join('');
+    content.innerHTML = `
+      <div class="metric-graph">${bars}</div>
+      <div class="metric-status normal">ERROR RATE: 0.2% (normal) | LATENCY p99: 450ms (normal)</div>
+      <div style="color: var(--text-dim); font-family: var(--font-mono); font-size: 0.5rem; margin-top: 8px; letter-spacing: 1px;">Storefront looks healthy. The problem is elsewhere.</div>
+    `;
+  }
+}
 
-  // Determine rating
-  const rating = RATINGS.find((r) => total >= r.min) || RATINGS[RATINGS.length - 1];
+// --- ROUND 2: Log Investigation ---
+function renderLogInvestigation(area, round) {
+  let selected = new Set();
+  let submitted = false;
 
-  // Build recap
-  const recapHTML = state.choices
-    .map((c) => {
-      const round = SCENARIO.rounds[c.roundIndex];
-      const choice = round.choices[c.choiceIndex];
-      return `
-      <div class="recap-round">
-        <div class="recap-round-num">R${c.roundIndex + 1}</div>
-        <div class="recap-round-choice"><strong>${choice.title}</strong></div>
-      </div>`;
-    })
-    .join("");
+  area.innerHTML = `
+    <div class="investigation-panel">
+      <div class="investigation-header"><span class="blink-icon"></span> ${round.investigationPrompt}</div>
+      <div class="log-viewer" id="log-viewer"></div>
+      <div class="log-status" id="log-status">Selected: 0/3 entries</div>
+      <div style="margin-top:12px; text-align:center;">
+        <button class="btn-submit-input" id="log-submit" disabled>SUBMIT ANALYSIS</button>
+      </div>
+      <div id="log-result"></div>
+    </div>
+  `;
 
-  const endContent = $("#end-content");
-  endContent.innerHTML = `
-    <div class="landing-header" style="justify-content:center">
-      <div class="status-led pulse"></div>
-      <span class="mono-text label-alert">MISSION COMPLETE</span>
+  const viewer = $('#log-viewer');
+  LOG_ENTRIES.forEach((entry, idx) => {
+    const row = document.createElement('div');
+    row.className = 'log-entry';
+    row.dataset.idx = idx;
+    row.innerHTML = `<span class="log-time">[${entry.time}]</span> <span class="log-source">[${entry.source}]</span> ${entry.text}`;
+    row.addEventListener('click', () => {
+      if (submitted) return;
+      if (selected.has(idx)) {
+        selected.delete(idx);
+        row.classList.remove('log-selected');
+      } else {
+        if (selected.size >= 3) return; // max 3
+        selected.add(idx);
+        row.classList.add('log-selected');
+      }
+      $('#log-status').textContent = `Selected: ${selected.size}/3 entries`;
+      $('#log-submit').disabled = selected.size !== 3;
+    });
+    viewer.appendChild(row);
+  });
+
+  $('#log-submit').addEventListener('click', () => {
+    if (submitted || selected.size !== 3) return;
+    submitted = true;
+
+    const rows = viewer.querySelectorAll('.log-entry');
+    let correctCount = 0;
+    LOG_ENTRIES.forEach((entry, idx) => {
+      const row = rows[idx];
+      row.classList.remove('log-selected');
+      if (entry.isKey && selected.has(idx)) {
+        row.classList.add('log-correct');
+        correctCount++;
+      } else if (entry.isKey && !selected.has(idx)) {
+        row.classList.add('log-missed');
+      } else if (!entry.isKey && selected.has(idx)) {
+        row.classList.add('log-wrong');
+      }
+    });
+
+    const totalKey = LOG_ENTRIES.filter(e => e.isKey).length;
+    const resultEl = $('#log-result');
+
+    let feedbackHtml = '';
+    if (correctCount === totalKey) {
+      feedbackHtml = `<div class="investigation-complete">You traced the problem correctly! Here's the chain:</div>`;
+    } else if (correctCount > 0) {
+      feedbackHtml = `<div class="investigation-complete">You found part of the chain (${correctCount}/${totalKey}). Here's the full picture:</div>`;
+    } else {
+      feedbackHtml = `<div class="investigation-complete">Not quite -- here's what actually happened:</div>`;
+    }
+
+    feedbackHtml += `
+      <div class="log-chain">
+        <div class="log-chain-step"><span class="log-chain-num">1</span> Config change at 2:30 PM enabled batch stock validation</div>
+        <div class="log-chain-arrow">&#8595;</div>
+        <div class="log-chain-step"><span class="log-chain-num">2</span> Under high traffic, batch queries hold connections for 4+ seconds each</div>
+        <div class="log-chain-arrow">&#8595;</div>
+        <div class="log-chain-step"><span class="log-chain-num">3</span> Connection pool fills up (49/50) — all other requests queue behind them</div>
+      </div>
+    `;
+    resultEl.innerHTML = feedbackHtml;
+
+    $('#log-submit').disabled = true;
+    completeInvestigation(round);
+  });
+}
+
+// --- ROUND 3: Deploy Investigation ---
+function renderDeployInvestigation(area, round) {
+  let selectedDeploy = null;
+  let submitted = false;
+
+  // Build error rate bars
+  const maxRate = Math.max(...ERROR_RATE_DATA);
+  const barsHtml = ERROR_RATE_DATA.map((rate, i) => {
+    const height = Math.max(4, (rate / 50) * 100);
+    const isSpike = rate > 20;
+    return `<div class="deploy-error-bar ${isSpike ? 'spike' : ''}" style="height:${height}%" title="${rate}%"></div>`;
+  }).join('');
+
+  // Deploy markers positioned on the timeline
+  const deploysHtml = DEPLOYS.map((d, i) => `
+    <div class="deploy-card ${submitted && d.correct ? 'deploy-correct' : ''} ${submitted && !d.correct && selectedDeploy === i ? 'deploy-wrong' : ''}" data-deploy="${i}">
+      <div class="deploy-card-marker" style="--marker-color: ${d.correct ? 'var(--red)' : 'var(--green)'}">
+        <span class="deploy-card-time">[${d.time}]</span>
+        <span class="deploy-card-id">deploy ${d.id}</span>
+      </div>
+      <div class="deploy-card-title">"${d.title}"</div>
+      <div class="deploy-card-author">Deployed by: ${d.author}</div>
+      <div class="deploy-card-feedback"></div>
+    </div>
+  `).join('');
+
+  area.innerHTML = `
+    <div class="investigation-panel">
+      <div class="investigation-header"><span class="blink-icon"></span> ${round.investigationPrompt}</div>
+      <div class="deploy-timeline-container">
+        <div class="deploy-graph-label">ERROR RATE %</div>
+        <div class="deploy-graph">
+          <div class="deploy-graph-bars">${barsHtml}</div>
+          <div class="deploy-graph-axis">
+            <span>17:00</span>
+            <span>17:30</span>
+            <span>18:00</span>
+            <span>18:30</span>
+            <span>19:00</span>
+            <span>19:30</span>
+          </div>
+          <div class="deploy-markers">
+            <div class="deploy-marker" style="left:5%"><span>#2851</span></div>
+            <div class="deploy-marker" style="left:40%"><span>#2852</span></div>
+            <div class="deploy-marker" style="left:76%"><span>#2853</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="deploy-cards-label">> WHICH DEPLOY CAUSED THE SPIKE? Click to select.</div>
+      <div class="deploy-cards" id="deploy-cards">${deploysHtml}</div>
+      <div id="deploy-result"></div>
+    </div>
+  `;
+
+  const cards = area.querySelectorAll('.deploy-card');
+  cards.forEach((card, idx) => {
+    card.addEventListener('click', () => {
+      if (submitted) return;
+      submitted = true;
+      selectedDeploy = idx;
+      const deploy = DEPLOYS[idx];
+
+      cards.forEach((c, ci) => {
+        c.classList.remove('deploy-selected');
+        const fb = c.querySelector('.deploy-card-feedback');
+        if (DEPLOYS[ci].correct) {
+          c.classList.add('deploy-correct');
+          fb.innerHTML = `<span class="deploy-check">&#10003;</span> ${DEPLOYS[ci].explanation}`;
+        } else if (ci === idx) {
+          c.classList.add('deploy-wrong');
+          fb.innerHTML = `<span class="deploy-x">&#10007;</span> ${DEPLOYS[ci].explanation}`;
+        }
+      });
+
+      const resultEl = $('#deploy-result');
+      if (deploy.correct) {
+        resultEl.innerHTML = `<div class="investigation-complete">Correct. Increasing the batch size made each query larger and slower, pushing the connection pool to 100%. Errors spiked immediately after this deploy.</div>`;
+      } else {
+        resultEl.innerHTML = `<div class="investigation-complete" style="border-color: var(--amber); color: var(--amber); background: rgba(255,170,0,0.06);">Not quite. Look at the timing — errors spiked right after deploy #2853, not this one. The batch size increase made each query larger and slower.</div>`;
+      }
+
+      completeInvestigation(round);
+    });
+  });
+}
+
+// --- ROUND 4: Third-Party Investigation ---
+function renderThirdPartyInvestigation(area, round) {
+  let checkedSources = new Set();
+  let summaryShown = false;
+
+  area.innerHTML = `
+    <div class="investigation-panel">
+      <div class="investigation-header"><span class="blink-icon"></span> ${round.investigationPrompt}</div>
+      <div class="tp-alert-banner">
+        <span class="tp-alert-icon">!!</span> PAYMENT PROVIDER — SERVICE DISRUPTION DETECTED
+      </div>
+      <div class="gather-counter" id="tp-counter">0/${THIRD_PARTY_SOURCES.length} sources checked (need 3+)</div>
+      <div class="gather-grid" id="tp-grid"></div>
+      <div id="tp-summary"></div>
+    </div>
+  `;
+
+  const grid = $('#tp-grid');
+  THIRD_PARTY_SOURCES.forEach((source) => {
+    const card = document.createElement('div');
+    card.className = 'gather-source';
+    card.dataset.id = source.id;
+    card.innerHTML = `
+      <div class="gather-source-header">
+        <span class="gather-icon">${source.icon}</span>
+        <span class="gather-label">${source.label}</span>
+        <span class="gather-check"></span>
+      </div>
+      <div class="gather-content"></div>
+    `;
+    card.addEventListener('click', () => {
+      if (card.classList.contains('gather-open')) return;
+      card.classList.add('gather-open');
+      card.querySelector('.gather-content').textContent = source.content;
+      card.querySelector('.gather-check').textContent = '\u2713';
+      checkedSources.add(source.id);
+      $('#tp-counter').textContent = `${checkedSources.size}/${THIRD_PARTY_SOURCES.length} sources checked (need 3+)`;
+
+      if (checkedSources.size >= 3 && !summaryShown) {
+        summaryShown = true;
+        $('#tp-summary').innerHTML = `<div class="investigation-complete">You've assessed the situation. The payment provider is down with no ETA. You have options: switch providers (lose wallet payments), enable deferred mode (risk failed charges later), or wait it out. Choose below.</div>`;
+        completeInvestigation(round);
+      }
+    });
+    grid.appendChild(card);
+  });
+}
+
+// --- ROUND 5: System Diagram + Fix Selection ---
+function renderDiagramInvestigation(area, round) {
+  let selectedFix = null;
+
+  area.innerHTML = `
+    <div class="investigation-panel">
+      <div class="investigation-header"><span class="blink-icon"></span> ${round.investigationPrompt}</div>
+      <div class="system-diagram">
+        <div class="diagram-node healthy">SHOPPERS</div>
+        <div class="diagram-arrow">--&gt;</div>
+        <div class="diagram-node healthy">STOREFRONT</div>
+        <div class="diagram-arrow">--&gt;</div>
+        <div class="diagram-node healthy">CHECKOUT</div>
+        <div class="diagram-arrow">--&gt;</div>
+        <div class="diagram-node broken">INVENTORY<br><span style="font-size:0.3rem">BATCH QUERIES</span></div>
+        <div class="diagram-arrow broken">--&gt;</div>
+        <div class="diagram-node broken">DATABASE<br><span style="font-size:0.3rem">47/50 CONNECTIONS</span></div>
+      </div>
+      <div style="font-family: var(--font-pixel); font-size: 0.45rem; color: var(--amber); letter-spacing: 1px; margin-bottom: 8px; text-align:center;">&gt; SELECT A FIX APPROACH</div>
+      <div class="fix-options" id="fix-options">
+        <div class="fix-option" data-fix="0">
+          <div class="fix-option-title">PAGINATED QUERIES</div>
+          <div class="fix-option-desc">Break batch into pages of 20. Fast queries, quick connection release. 25 min.</div>
+        </div>
+        <div class="fix-option" data-fix="1">
+          <div class="fix-option-title">CONNECTION TIMEOUT</div>
+          <div class="fix-option-desc">Force-close connections held >500ms. Prevents pool exhaustion. 10 min.</div>
+        </div>
+        <div class="fix-option" data-fix="2">
+          <div class="fix-option-title">LEAVE IT DISABLED</div>
+          <div class="fix-option-desc">Rollback is working. Fix properly next week during business hours.</div>
+        </div>
+      </div>
+      <div id="fix-result"></div>
+    </div>
+  `;
+
+  $$('#fix-options .fix-option').forEach(opt => {
+    opt.addEventListener('click', () => {
+      $$('#fix-options .fix-option').forEach(o => o.classList.remove('selected'));
+      opt.classList.add('selected');
+      selectedFix = parseInt(opt.dataset.fix);
+      if (!state.investigationComplete) {
+        $('#fix-result').innerHTML = `<div class="investigation-complete">Fix approach selected. Now confirm your choice below.</div>`;
+        completeInvestigation(round);
+      }
+    });
+  });
+}
+
+// --- ROUND 6: Edge Case Investigation ---
+function renderEdgeCaseInvestigation(area, round) {
+  let selectedOption = null;
+  let submitted = false;
+
+  // Build shop cards
+  const shopCardsHtml = SHOP_DATA.map(shop => {
+    const statusClass = shop.status === 'working' ? 'shop-working' : 'shop-broken';
+    const statusIcon = shop.status === 'working' ? '&#10003; WORKING' : '&#10007; BROKEN';
+    return `
+      <div class="shop-card ${statusClass}">
+        <div class="shop-card-header">
+          <span class="shop-card-name">${shop.name}</span>
+          <span class="shop-card-status">${statusIcon}</span>
+        </div>
+        <div class="shop-card-details">
+          <div class="shop-detail"><span class="shop-detail-label">Theme:</span> ${shop.theme}</div>
+          <div class="shop-detail"><span class="shop-detail-label">Currency:</span> ${shop.currency}</div>
+          <div class="shop-detail"><span class="shop-detail-label">Shipping:</span> ${shop.shipping}</div>
+          <div class="shop-detail"><span class="shop-detail-label">Checkout Apps:</span> ${shop.checkoutApps}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Build options
+  const optionsHtml = EDGE_CASE_OPTIONS.map((opt, i) => `
+    <button class="edgecase-option" data-option="${i}">${opt.label}</button>
+  `).join('');
+
+  area.innerHTML = `
+    <div class="investigation-panel">
+      <div class="investigation-header"><span class="blink-icon"></span> ${round.investigationPrompt}</div>
+      <div class="shop-comparison-grid">${shopCardsHtml}</div>
+      <div class="edgecase-question">> What do the broken shops have in common? Select the configuration causing the issue:</div>
+      <div class="edgecase-options" id="edgecase-options">${optionsHtml}</div>
+      <div id="edgecase-result"></div>
+    </div>
+  `;
+
+  area.querySelectorAll('.edgecase-option').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (submitted) return;
+      submitted = true;
+      const optIdx = parseInt(btn.dataset.option);
+      const opt = EDGE_CASE_OPTIONS[optIdx];
+
+      // Highlight correct/incorrect
+      area.querySelectorAll('.edgecase-option').forEach((b, bi) => {
+        b.disabled = true;
+        if (EDGE_CASE_OPTIONS[bi].correct) {
+          b.classList.add('edgecase-correct');
+        } else if (bi === optIdx && !opt.correct) {
+          b.classList.add('edgecase-wrong');
+        }
+      });
+
+      const resultEl = $('#edgecase-result');
+      if (opt.correct) {
+        resultEl.innerHTML = `<div class="investigation-complete">Correct. Both broken shops use custom shipping rules with a shipping calculator app. The checkout timeout change from Round 1 means checkout waits longer for inventory — but shipping calc apps have their OWN timeout set to the old value. When checkout takes longer than 10s, the shipping calc app crashes the checkout page.</div>`;
+      } else {
+        resultEl.innerHTML = `<div class="investigation-complete" style="border-color: var(--amber); color: var(--amber); background: rgba(255,170,0,0.06);">Not quite. Look at the combinations: both broken shops have <strong>custom shipping rules with a shipping calculator app</strong>. The shipping calc apps have a timeout that's incompatible with the checkout timeout change from Round 1.</div>`;
+      }
+
+      completeInvestigation(round);
+    });
+  });
+}
+
+// --- ROUND 7: Timeline Investigation ---
+function renderTimelineInvestigation(area, round) {
+  // Build events with dynamic entries for R1/R5 choices
+  const events = TIMELINE_EVENTS.map((evt, idx) => {
+    let text = evt.text;
+    if (evt.dynamic === 'r1') {
+      text = state.choiceLabels[0] ? `Team response: "${state.choiceLabels[0]}"` : 'Team deploys initial response';
+    }
+    return { ...evt, text, idx };
+  });
+
+  let tags = {}; // idx -> tag
+  let submitted = false;
+
+  area.innerHTML = `
+    <div class="investigation-panel">
+      <div class="investigation-header"><span class="blink-icon"></span> ${round.investigationPrompt}</div>
+      <div class="incident-timeline" id="incident-timeline"></div>
+      <div style="margin-top:16px; text-align:center;">
+        <button class="btn-submit-input" id="timeline-submit" disabled>SUBMIT ANALYSIS</button>
+      </div>
+      <div id="timeline-result"></div>
+      <div id="takeaway-area"></div>
+    </div>
+  `;
+
+  const timeline = $('#incident-timeline');
+  events.forEach((evt, idx) => {
+    const card = document.createElement('div');
+    card.className = 'timeline-event-card';
+    card.dataset.idx = idx;
+    card.innerHTML = `
+      <div class="timeline-connector"></div>
+      <div class="timeline-event-dot"></div>
+      <div class="timeline-event-content">
+        <div class="timeline-event-text">${evt.text}</div>
+        <div class="timeline-tag-buttons">
+          <button class="timeline-tag-btn" data-tag="root-cause">ROOT CAUSE</button>
+          <button class="timeline-tag-btn" data-tag="symptom">SYMPTOM</button>
+          <button class="timeline-tag-btn" data-tag="response">RESPONSE</button>
+        </div>
+        <div class="timeline-event-feedback"></div>
+      </div>
+    `;
+
+    card.querySelectorAll('.timeline-tag-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (submitted) return;
+        card.querySelectorAll('.timeline-tag-btn').forEach(b => b.classList.remove('tag-active'));
+        btn.classList.add('tag-active');
+        tags[idx] = btn.dataset.tag;
+
+        // Check if all events are tagged
+        const allTagged = events.every((_, i) => tags[i] !== undefined);
+        $('#timeline-submit').disabled = !allTagged;
+      });
+    });
+
+    timeline.appendChild(card);
+  });
+
+  $('#timeline-submit').addEventListener('click', () => {
+    if (submitted) return;
+    submitted = true;
+
+    let correctCount = 0;
+    const cards = timeline.querySelectorAll('.timeline-event-card');
+    events.forEach((evt, idx) => {
+      const card = cards[idx];
+      const feedback = card.querySelector('.timeline-event-feedback');
+      const isCorrect = tags[idx] === evt.correctTag;
+      if (isCorrect) {
+        correctCount++;
+        card.classList.add('timeline-correct');
+        feedback.innerHTML = '<span class="timeline-check">&#10003;</span> Correct';
+      } else {
+        card.classList.add('timeline-incorrect');
+        const tagLabels = { 'root-cause': 'ROOT CAUSE', 'symptom': 'SYMPTOM', 'response': 'RESPONSE' };
+        feedback.innerHTML = `<span class="timeline-x">&#10007;</span> Was: ${tagLabels[evt.correctTag]}`;
+      }
+      // Disable buttons
+      card.querySelectorAll('.timeline-tag-btn').forEach(b => b.disabled = true);
+    });
+
+    const resultEl = $('#timeline-result');
+    resultEl.innerHTML = `
+      <div class="investigation-complete">${correctCount}/${events.length} correct</div>
+      <div class="timeline-explanation">
+        <p>This incident had 2 internal root causes and 2 external factors:</p>
+        <p><strong>Internal (preventable):</strong> The batch validation config change (catch with load testing) and the bad deploy during the incident (prevent with deploy freezes).</p>
+        <p><strong>External (prepare for):</strong> Traffic spike and payment provider outage. You can't prevent these, but you can build resilience.</p>
+        <p>Action items that prevent recurrence target the internal causes.</p>
+      </div>
+    `;
+
+    $('#timeline-submit').disabled = true;
+    completeInvestigation(round);
+  });
+}
+
+// ============================================================
+// INVESTIGATION COMPLETE -> UNLOCK CHOICES
+// ============================================================
+function completeInvestigation(round) {
+  state.investigationComplete = true;
+  state.roundPhase = 'choose';
+  renderChoicesUnlocked(round);
+}
+
+function renderChoicesLocked(round) {
+  const area = $('#choices-area');
+  area.innerHTML = `
+    <div class="choices-container">
+      <div class="choices-header">&gt; CHOOSE YOUR ACTION</div>
+      <div class="choices-locked-msg">COMPLETE THE INVESTIGATION ABOVE TO UNLOCK CHOICES</div>
+      ${round.choices.map(c => `
+        <button class="choice-btn" disabled>
+          <div class="choice-label">${c.label}</div>
+          <div class="choice-title">${c.title}</div>
+          <div class="choice-desc">${c.desc}</div>
+        </button>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderChoicesUnlocked(round) {
+  const area = $('#choices-area');
+  area.innerHTML = `
+    <div class="choices-container">
+      <div class="choices-header">&gt; CHOOSE YOUR ACTION</div>
+      ${round.choices.map((c, i) => `
+        <button class="choice-btn" data-choice="${i}">
+          <div class="choice-label">${c.label}</div>
+          <div class="choice-title">${c.title}</div>
+          <div class="choice-desc">${c.desc}</div>
+        </button>
+      `).join('')}
+    </div>
+  `;
+
+  area.querySelectorAll('.choice-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const choiceIdx = parseInt(btn.dataset.choice);
+      makeChoice(round, choiceIdx);
+    });
+  });
+}
+
+// ============================================================
+// CHOICE MADE -> SHOW CONSEQUENCE
+// ============================================================
+function makeChoice(round, choiceIdx) {
+  const choice = round.choices[choiceIdx];
+  state.choices.push(choiceIdx);
+  state.choiceLabels.push(choice.title);
+  state.roundPhase = 'consequence';
+
+  // Disable all choice buttons
+  const choiceButtons = $$('#choices-area .choice-btn');
+  choiceButtons.forEach((btn, i) => {
+    btn.disabled = true;
+    if (i === choiceIdx) btn.classList.add('selected');
+  });
+
+  // Apply score changes
+  state.scores.revenue = Math.max(0, Math.min(100, state.scores.revenue + choice.scores.revenue));
+  state.scores.trust = Math.max(0, Math.min(100, state.scores.trust + choice.scores.trust));
+  state.scores.morale = Math.max(0, Math.min(100, state.scores.morale + choice.scores.morale));
+  updateScoreDisplay(choice.scores);
+
+  // Render consequence, lesson, discussion
+  const consequenceArea = $('#consequence-area');
+  const scoreChangesHtml = ['revenue', 'trust', 'morale'].map(m => {
+    const val = choice.scores[m];
+    if (val === 0) return `<span class="score-change neutral">${m.toUpperCase()} +0</span>`;
+    const cls = val > 0 ? 'positive' : 'negative';
+    const sign = val > 0 ? '+' : '';
+    return `<span class="score-change ${cls}">${m.toUpperCase()} ${sign}${val}</span>`;
+  }).join('');
+
+  consequenceArea.innerHTML = `
+    <div class="consequence-panel">
+      <div class="consequence-header">&gt; CONSEQUENCE</div>
+      <div class="consequence-text">${choice.consequence}</div>
+      <div class="score-changes">${scoreChangesHtml}</div>
     </div>
 
-    <div class="end-rating-title">${rating.title}</div>
-    <div class="end-rating-subtitle">${rating.desc}</div>
+    <div class="lesson-panel">
+      <div class="lesson-header">&gt; LESSON</div>
+      <div class="lesson-text">${round.lesson}</div>
+    </div>
 
-    <div class="end-total">Total Score: <span>${total}</span> / 300</div>
+    <div class="discussion-panel">
+      <div class="discussion-header">&gt; DISCUSS WITH YOUR TEAM</div>
+      <div class="discussion-text">${round.discussion}</div>
+    </div>
 
-    <div class="end-scores">
-      <div class="end-score-item">
-        <div class="end-score-label">Revenue</div>
-        <div class="end-score-bar-track"><div class="end-score-bar-fill revenue" id="end-revenue-bar"></div></div>
-        <div class="end-score-value">${s.revenue}</div>
+    <button class="btn-next" id="btn-next-round">
+      ${state.currentRound < 6 ? 'NEXT ROUND >>' : 'SEE RESULTS >>'}
+    </button>
+  `;
+
+  $('#btn-next-round').addEventListener('click', () => {
+    advanceToNext();
+  });
+}
+
+// ============================================================
+// ADVANCE TO NEXT ROUND OR END
+// ============================================================
+function advanceToNext() {
+  const nextRound = state.currentRound + 1;
+
+  if (nextRound === 4 && state.currentRound === 3) {
+    // Show mid-game interlude between round 4 (index 3) and round 5 (index 4)
+    showInterlude(nextRound);
+  } else if (nextRound >= 7) {
+    showEndScreen();
+  } else {
+    startRound(nextRound);
+  }
+}
+
+// ============================================================
+// MID-GAME INTERLUDE
+// ============================================================
+function showInterlude(nextRoundIndex) {
+  showScreen('interlude');
+  const container = $('#interlude-content');
+
+  const timelineItems = [];
+  for (let i = 0; i < 4; i++) {
+    const r = ROUNDS[i];
+    const choiceTitle = state.choiceLabels[i] || 'Unknown';
+    timelineItems.push(`
+      <div class="timeline-item" style="animation-delay: ${i * 0.3}s">
+        <div class="timeline-dot" style="background: var(--${i < 2 ? 'amber' : 'green'});"></div>
+        <div class="timeline-text"><strong>${r.title}:</strong> You chose "${choiceTitle}"</div>
       </div>
-      <div class="end-score-item">
-        <div class="end-score-label">Trust</div>
-        <div class="end-score-bar-track"><div class="end-score-bar-fill trust" id="end-trust-bar"></div></div>
-        <div class="end-score-value">${s.trust}</div>
+    `);
+  }
+
+  const total = state.scores.revenue + state.scores.trust + state.scores.morale;
+
+  container.innerHTML = `
+    <div class="interlude-title">. . . INCOMING TRANSMISSION . . .</div>
+    <div style="font-family: var(--font-pixel); font-size: 0.6rem; color: var(--green); margin-bottom: 24px; letter-spacing: 2px;">THE STORY SO FAR</div>
+
+    <div class="interlude-timeline">${timelineItems.join('')}</div>
+
+    <div class="interlude-scores">
+      <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:12px;">
+        <div class="stat-card">
+          <div class="stat-value">${state.scores.revenue}</div>
+          <div class="stat-label">REVENUE</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">${state.scores.trust}</div>
+          <div class="stat-label">TRUST</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">${state.scores.morale}</div>
+          <div class="stat-label">MORALE</div>
+        </div>
       </div>
-      <div class="end-score-item">
-        <div class="end-score-label">Morale</div>
-        <div class="end-score-bar-track"><div class="end-score-bar-fill morale" id="end-morale-bar"></div></div>
-        <div class="end-score-value">${s.morale}</div>
+      <div style="text-align:center; margin-top:8px; font-family: var(--font-pixel); font-size: 0.45rem; color: var(--text-dim); letter-spacing: 1px;">COMBINED: ${total}/300</div>
+    </div>
+
+    <div class="news-ticker">
+      <span class="ticker-content">BREAKING: Shoppster platform experiencing service disruptions during major flash sale ... Urban Threads CEO demands answers ... Engineering team working through the night ... Payment provider issues reported ...</span>
+    </div>
+
+    <div class="interlude-msg">Your engineering team has found the root cause. But three more critical decisions lie ahead — the fix, an edge case, and the retrospective...</div>
+
+    <button class="btn-primary" id="btn-continue" style="width:100%; max-width:300px; margin:0 auto; display:block;">CONTINUE MISSION</button>
+  `;
+
+  $('#btn-continue').addEventListener('click', () => {
+    startRound(nextRoundIndex);
+  });
+
+  // Auto-advance after 20 seconds
+  const autoAdvance = setTimeout(() => {
+    // Only advance if still on interlude
+    if (screens.interlude.classList.contains('active')) {
+      startRound(nextRoundIndex);
+    }
+  }, 20000);
+
+  // Clear timeout if they click
+  $('#btn-continue').addEventListener('click', () => clearTimeout(autoAdvance), { once: true });
+}
+
+// ============================================================
+// END SCREEN
+// ============================================================
+function showEndScreen() {
+  showScreen('end');
+  const container = $('#end-content');
+  const total = state.scores.revenue + state.scores.trust + state.scores.morale;
+
+  // Determine rating
+  const rating = RATINGS.find(r => total >= r.min);
+
+  // Build choice recap
+  const recapHtml = ROUNDS.map((r, i) => `
+    <div class="recap-round">
+      <div class="recap-round-title">ROUND ${i + 1}: ${r.title}</div>
+      <div class="recap-choice">Your choice: ${state.choiceLabels[i] || 'N/A'}</div>
+      <div class="recap-lesson">${r.lesson}</div>
+    </div>
+  `).join('');
+
+  // Build skills
+  const skillsHtml = SKILLS.map(s => `<div class="skill-tag">${s}</div>`).join('');
+
+  const responsesHtml = '';
+
+  // Score color
+  function scoreColor(val) {
+    if (val >= 70) return 'var(--green)';
+    if (val >= 40) return 'var(--amber)';
+    return 'var(--red)';
+  }
+
+  container.innerHTML = `
+    <div class="end-title">EVERYTHING IS FINE</div>
+    <div class="end-subtitle">...SIMULATION COMPLETE</div>
+
+    <div class="final-scores-grid">
+      <div class="final-score-card">
+        <div class="final-score-value" style="color:${scoreColor(state.scores.revenue)}">${state.scores.revenue}</div>
+        <div class="final-score-label">REVENUE</div>
       </div>
+      <div class="final-score-card">
+        <div class="final-score-value" style="color:${scoreColor(state.scores.trust)}">${state.scores.trust}</div>
+        <div class="final-score-label">TRUST</div>
+      </div>
+      <div class="final-score-card">
+        <div class="final-score-value" style="color:${scoreColor(state.scores.morale)}">${state.scores.morale}</div>
+        <div class="final-score-label">MORALE</div>
+      </div>
+    </div>
+
+    <div class="final-total-card">
+      <div class="final-total-value">${total}/300</div>
+      <div class="final-total-label">TOTAL SCORE</div>
+    </div>
+
+    <div class="rating-card">
+      <div class="rating-title">"${rating.title}"</div>
+      <div class="rating-desc">${rating.desc}</div>
+    </div>
+
+    <div class="skills-section">
+      <div class="skills-header">&gt; SKILLS YOU PRACTICED</div>
+      <div class="skills-grid">${skillsHtml}</div>
     </div>
 
     <div class="recap-section">
-      <div class="recap-title">Your Decisions</div>
-      ${recapHTML}
+      <div class="recap-header">&gt; CHOICE RECAP + LESSONS</div>
+      ${recapHtml}
     </div>
 
-    <div class="closing-message">${CLOSING_MESSAGE}</div>
+    ${responsesHtml}
 
-    <button class="btn-restart" id="btn-restart">&#8634; Play Again</button>
+    <div class="closing-message">
+      <div class="closing-text">
+        Incidents are normal. Every platform has them. The skill is in how you investigate, decide, and learn. You practiced all of that.
+      </div>
+    </div>
+
+    <button class="btn-play-again" id="btn-play-again">PLAY AGAIN</button>
   `;
 
-  // Animate score bars after a moment
-  setTimeout(() => {
-    $("#end-revenue-bar").style.width = s.revenue + "%";
-    $("#end-trust-bar").style.width = s.trust + "%";
-    $("#end-morale-bar").style.width = s.morale + "%";
-  }, 200);
-
-  // Restart
-  $("#btn-restart").addEventListener("click", () => {
-    state.teamName = "";
-    state.currentRound = 0;
-    state.scores = { revenue: 70, trust: 80, morale: 90 };
-    state.choices = [];
-    state.phase = "landing";
-    $("#team-name").value = "";
-    showScreen("landing-screen");
+  $('#btn-play-again').addEventListener('click', () => {
+    resetGame();
   });
 }
 
-// === INITIALIZATION ===
+// ============================================================
+// UTILITY
+// ============================================================
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
 
-function init() {
-  // Start button
-  $("#start-btn").addEventListener("click", () => {
-    const name = $("#team-name").value.trim();
-    state.teamName = name || "Anonymous Squad";
-    $("#display-team-name").textContent = `TEAM: ${state.teamName}`;
-    showScreen("game-screen");
-    showSituation();
+function resetGame() {
+  state.teamName = '';
+  state.currentRound = 0;
+  state.scores = { revenue: 60, trust: 60, morale: 60 };
+  state.choices = [];
+  state.choiceLabels = [];
+  state.investigationComplete = false;
+  state.roundPhase = 'investigate';
+
+  const teamInput = $('#team-name');
+  if (teamInput) teamInput.value = '';
+
+  showScreen('landing');
+}
+
+// ============================================================
+// INITIALIZATION
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+  // Landing screen - Start button
+  $('#start-btn').addEventListener('click', () => {
+    state.teamName = $('#team-name').value.trim() || 'TEAM ALPHA';
+    startBootSequence();
   });
 
   // Also allow Enter key on team name input
-  $("#team-name").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      $("#start-btn").click();
+  $('#team-name').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      state.teamName = $('#team-name').value.trim() || 'TEAM ALPHA';
+      startBootSequence();
     }
   });
-}
 
-document.addEventListener("DOMContentLoaded", init);
+  // Boot skip button
+  $('#boot-skip').addEventListener('click', skipBoot);
+
+  // Allow any key to skip boot (after a brief delay so it doesn't trigger immediately)
+  setTimeout(() => {
+    document.addEventListener('keydown', function bootKeyHandler(e) {
+      if (screens.boot.classList.contains('active') && !bootComplete) {
+        skipBoot();
+      }
+      // Only remove if we actually skipped
+      if (bootComplete) {
+        document.removeEventListener('keydown', bootKeyHandler);
+      }
+    });
+  }, 500);
+
+  // Initialize score bars
+  updateScoreDisplay();
+});
